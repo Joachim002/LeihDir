@@ -5,6 +5,7 @@ import GeraeteKarte from "@/components/GeraeteKarte";
 import KategorieKacheln from "@/components/KategorieKacheln";
 import Suchleiste from "@/components/Suchleiste";
 import { findeGeraet, geraete, geraetAdresse } from "@/lib/geraete";
+import { schritte } from "@/lib/schritte";
 
 const vorteile = [
   { icon: MapPin, titel: "Lokal verbunden", text: "Abholung in deiner Nähe" },
@@ -18,13 +19,6 @@ const rezensionen = [
   { text: "Super einfach und eine tolle Alternative zum Kaufen!", name: "Lukas M." },
   { text: "Ich finde immer genau das, was ich gerade brauche.", name: "Julia S." },
   { text: "Nachhaltig, günstig und unkompliziert – top!", name: "Daniel K." },
-];
-
-const schritte = [
-  { nr: "01", titel: "Finden", text: "Entdecke Dinge in deiner Nähe." },
-  { nr: "02", titel: "Anfragen", text: "Wähle Abholtag und Uhrzeit und schick deine Anfrage." },
-  { nr: "03", titel: "Abholen", text: "Die Zusage kommt per Mail." },
-  { nr: "04", titel: "Zurückgeben", text: "Gib den Gegenstand wie vereinbart zurück." },
 ];
 
 const vertrauen = [
