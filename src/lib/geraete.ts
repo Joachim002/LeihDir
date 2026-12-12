@@ -168,6 +168,21 @@ export function findeGeraet(adresse: string) {
   return geraete.find((geraet) => geraet.adresse === adresse);
 }
 
+export function anfrageAdresse(geraet: Geraet) {
+  return `${geraetAdresse(geraet)}/anfrage`;
+}
+
+// „8 € / Tag“ → { betrag: "8 €", einheit: "pro Tag" }; „Preis auf Anfrage“ → { betrag: "Preis auf Anfrage" }
+export function preisTeile(geraet: Geraet): { betrag: string; einheit?: string } {
+  const [betrag, einheit] = geraet.preis.split(" / ");
+  return einheit ? { betrag, einheit: `pro ${einheit}` } : { betrag };
+}
+
+// „Lukas M.“ → „Lukas“
+export function vorname(geraet: Geraet) {
+  return geraet.verleiht.split(" ")[0];
+}
+
 // Suche: findet Teile von Name, Kategorie und Suchwörtern, Groß-/Kleinschreibung egal.
 export function sucheGeraete(begriff: string) {
   const gesucht = begriff.trim().toLocaleLowerCase("de");
