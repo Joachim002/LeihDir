@@ -48,6 +48,7 @@
 
   /* Schrift */
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-zitat: var(--font-dm-serif), ui-serif, Georgia, serif; /* nur das Anführungszeichen der Rezensionen */
 
   /* Schriftgrößen (wechseln ab 1024 px automatisch) */
   --text-titel: var(--groesse-titel);
@@ -72,6 +73,7 @@
 
   /* Schatten */
   --shadow-karte: 0 3px 6px #0f291a0a;
+  --shadow-suche: 0 8px 14px #001f121f; /* Suchleiste */
 
   /* Höhen */
   --spacing-knopf: var(--hoehe-knopf);
