@@ -6,3 +6,5 @@
 > Aufbau jedes Issues: **Ziel** (was danach möglich ist, für wen und warum – „damit …“) · **Nicht im Umfang** · **Akzeptanzkriterien** (Gegeben … wenn … dann …) · **Fertig, wenn** (woran man es prüft).
 
 Im Innolab liegen die Issues in Linear. Der Start-Check an Tag 5 trägt hier die Zeile „Issues: Linear · Team INN · Projekt …“ ein.
+
+Issues: Linear · Team INN · Projekt Produkt 2 · LeihDir
