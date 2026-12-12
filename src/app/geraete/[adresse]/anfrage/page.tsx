@@ -1,31 +1,37 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
-import { findeGeraet, geraetAdresse, geraete } from "@/lib/geraete";
+import AnfrageFormular from "@/components/AnfrageFormular";
+import { findeGeraet, geraetAdresse, geraete, preisTeile } from "@/lib/geraete";
 
-// Platzhalter, bis INN-17 („Anfrage senden“) hier das Formular baut.
+// Anfrage für ein Gerät (INN-17). Alle zehn Geräte werden beim Build fertig gebaut.
 export function generateStaticParams() {
   return geraete.map((geraet) => ({ adresse: geraet.adresse }));
 }
 
-export const metadata: Metadata = {
-  title: "Anfrage senden",
-};
+export async function generateMetadata({ params }: PageProps<"/geraete/[adresse]/anfrage">): Promise<Metadata> {
+  const { adresse } = await params;
+  const geraet = findeGeraet(adresse);
+  return { title: geraet ? `Anfrage: ${geraet.name}` : "Gerät nicht gefunden" };
+}
 
 export default async function AnfragePage({ params }: PageProps<"/geraete/[adresse]/anfrage">) {
   const { adresse } = await params;
   const geraet = findeGeraet(adresse);
   if (!geraet) notFound();
 
+  const preis = preisTeile(geraet);
+
   return (
-    <div className="rahmen py-10 lg:py-16">
-      <h1 className="text-titel font-bold text-dunkelgruen">Kommt gleich.</h1>
-      <Link
-        href={geraetAdresse(geraet)}
-        className="mt-6 inline-flex min-h-11 items-center gap-2 text-text font-semibold text-gruen hover:underline"
-      >
-        <span aria-hidden="true">‹</span> Zurück zu {geraet.name}
-      </Link>
-    </div>
+    <AnfrageFormular
+      geraet={{
+        name: geraet.name,
+        verleiht: geraet.verleiht,
+        ort: geraet.ort,
+        foto: geraet.foto,
+        preisBetrag: preis.betrag,
+        preisEinheit: preis.einheit,
+        seite: geraetAdresse(geraet),
+      }}
+    />
   );
 }
