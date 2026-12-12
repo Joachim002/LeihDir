@@ -1,36 +1,124 @@
 @import "tailwindcss";
 
+/*
+  Design-Tokens LeihDir (aus INN-14 / Figma „LeihDir“, Frames V3).
+  Alle Farben, Schriftgrößen und Radien stehen nur hier.
+*/
+
 :root {
-  --background: #fafaf7;
-  --foreground: #16161a;
-  --accent: #d6401f;
-  --accent-soft: #fde8e3;
-  --muted: #6b6b76;
-  --card: #ffffff;
-  --border: #e6e4de;
+  /* Schriftgrößen am Handy */
+  --groesse-titel: 1.75rem; /* 28 Seitentitel */
+  --groesse-kartentitel: 1.375rem; /* 22 Kartentitel */
+  --groesse-unterueberschrift: 1.125rem; /* 18 Unterüberschrift */
+  --groesse-gross: 1rem; /* 16 größerer Text */
+  --groesse-text: 1rem; /* 16 Fließtext und Knöpfe */
+  --groesse-klein: 0.875rem; /* 14 klein, nie kleiner */
+
+  /* Knopfhöhe */
+  --hoehe-knopf: 3rem; /* 48 */
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --color-accent: var(--accent);
-  --color-accent-soft: var(--accent-soft);
-  --color-muted: var(--muted);
-  --color-card: var(--card);
-  --color-border: var(--border);
-  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+/* Desktop ab 1024 px: Größen aus den Figma-Frames */
+@media (min-width: 1024px) {
+  :root {
+    --groesse-titel: 2.625rem; /* 42 */
+    --groesse-kartentitel: 1.875rem; /* 30 */
+    --groesse-unterueberschrift: 1.5625rem; /* 25 */
+    --groesse-gross: 1.25rem; /* 20 */
+    --groesse-text: 1.125rem; /* 18 */
+    --groesse-klein: 1rem; /* 16 */
+    --hoehe-knopf: 3.75rem; /* 60 */
+  }
+}
+
+@theme {
+  /* Farben */
+  --color-gruen: #02653e; /* LeihDirGrün: Knöpfe, Links, Preise, aktuelle Seite */
+  --color-dunkelgruen: #123d31; /* Seitentitel, Fußzeile, dunkle Flächen */
+  --color-schrift: #121f25; /* LeihDirSchrift: Fließtext, Kartentitel, Navigation */
+  --color-grau: #53665c; /* zweiter Text, Hinweise */
+  --color-hintergrund: #f7f8f5; /* Seite */
+  --color-hell: #dcebe4; /* LeihDirBackground 1: Hinweisflächen */
+  --color-beige: #f1ece3; /* ruhige Flächen */
+  --color-band: #e9eee8; /* Bänder auf der Startseite */
+  --color-linie: #d8e2d9; /* Trennlinien */
+  --color-rand: #e1ded5; /* Rand von Karten und Eingabefeldern */
+  --color-weiss: #ffffff; /* Karten, Kopfzeile, Schrift auf Grün */
+  --color-fehler: #b3261e; /* nur Fehlermeldungen am Formular */
+
+  /* Schrift */
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+
+  /* Schriftgrößen (wechseln ab 1024 px automatisch) */
+  --text-titel: var(--groesse-titel);
+  --text-titel--line-height: 1.2;
+  --text-kartentitel: var(--groesse-kartentitel);
+  --text-kartentitel--line-height: 1.2;
+  --text-unterueberschrift: var(--groesse-unterueberschrift);
+  --text-unterueberschrift--line-height: 1.2;
+  --text-gross: var(--groesse-gross);
+  --text-gross--line-height: 1.5;
+  --text-text: var(--groesse-text);
+  --text-text--line-height: 1.5;
+  --text-klein: var(--groesse-klein);
+  --text-klein--line-height: 1.5;
+
+  /* Radien */
+  --radius-pille: 999px; /* Knöpfe */
+  --radius-karte: 20px; /* Karten (Figma „Corners“) */
+  --radius-bild: 16px; /* Bilder */
+  --radius-hinweis: 12px; /* Hinweisflächen */
+  --radius-feld: 12px; /* Eingabefelder */
+
+  /* Schatten */
+  --shadow-karte: 0 3px 6px #0f291a0a;
+
+  /* Höhen */
+  --spacing-knopf: var(--hoehe-knopf);
+  --spacing-feld: 3rem; /* 48 Eingabefeld */
+}
+
+/* Seitenrand: 16 px am Handy, 32 px ab 640 px, Inhalt höchstens 1320 px breit und mittig */
+@utility rahmen {
+  width: 100%;
+  max-width: calc(1320px + 4rem);
+  margin-inline: auto;
+  padding-inline: 1rem;
+  @media (min-width: 640px) {
+    padding-inline: 2rem;
+  }
+}
+
+/* Grüner Pillen-Knopf */
+@utility knopf {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--hoehe-knopf);
+  padding-inline: 2rem;
+  border-radius: var(--radius-pille);
+  background: var(--color-gruen);
+  color: var(--color-weiss);
+  font-size: var(--groesse-text);
+  font-weight: 600;
+  line-height: 1.2;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
+  background: var(--color-hintergrund);
+  color: var(--color-schrift);
   font-family: var(--font-sans);
 }
 
 /* Sichtbarer Rahmen für alle, die mit der Tastatur navigieren. Nicht entfernen, nur ersetzen. */
 :focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--color-gruen);
   outline-offset: 2px;
+}
+
+/* Auf dunklem Grund (Fußzeile) ist der Rahmen weiß. */
+.auf-dunkel :focus-visible {
+  outline-color: var(--color-weiss);
 }
 
 /* Wer in den Systemeinstellungen „Bewegung reduzieren“ gewählt hat, bekommt keine Animationen. */
