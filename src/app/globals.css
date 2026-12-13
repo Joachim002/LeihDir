@@ -48,7 +48,6 @@
 
   /* Schrift */
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
-  --font-zitat: var(--font-dm-serif), ui-serif, Georgia, serif; /* nur das Anführungszeichen der Rezensionen */
 
   /* Schriftgrößen (wechseln ab 1024 px automatisch) */
   --text-titel: var(--groesse-titel);
