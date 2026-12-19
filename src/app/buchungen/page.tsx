@@ -1,19 +1,63 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { MessageCircle } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { zeitraumKurz } from "@/lib/anfrage";
 import { anmeldenMitZiel, angemeldeteKennung } from "@/lib/anmeldung";
-import { ladeMeineBuchungen } from "@/lib/buchungen";
+import { binIchDran, istAbgesagt, ladeMeineBuchungen, statusInWorten, type Buchung } from "@/lib/buchungen";
 
 export const metadata: Metadata = { title: "Meine Buchungen" };
 
-// „Meine Buchungen“ (INN-45): vorerst eine einfache Liste – Gerät, Zeitraum, andere Person, „Zum Chat“.
+function BuchungsZeile({ buchung, ich, erstes }: { buchung: Buchung; ich: string; erstes: boolean }) {
+  const ichLeihe = buchung.leiherId === ich;
+  const andere = ichLeihe
+    ? [buchung.verleiherName, buchung.verleiherStiege]
+    : [buchung.leiherName, buchung.leiherStiege];
+  const dran = binIchDran(buchung, ich);
+  const status = statusInWorten(buchung, ich);
+  const farbe = dran
+    ? "bg-gruen text-weiss"
+    : buchung.status === "bestaetigt"
+      ? "bg-hell text-gruen"
+      : istAbgesagt(buchung.status)
+        ? "bg-beige text-grau"
+        : "bg-beige text-schrift";
+
+  return (
+    <li>
+      <article className="relative flex items-center gap-3 rounded-karte border border-rand bg-weiss p-3 shadow-karte lg:gap-5 lg:p-4">
+        <div className="relative aspect-[4/3] w-[84px] shrink-0 overflow-hidden rounded-[12px] lg:w-[120px]">
+          <Image src={buchung.geraetFoto} alt="" fill sizes="(min-width: 1024px) 120px, 84px" priority={erstes} className="object-cover" />
+        </div>
+        <div className="min-w-0 flex-1">
+          <h3 className="text-text leading-tight font-semibold break-words text-schrift lg:text-[20px]">
+            <Link href={`/buchungen/${buchung.id}`} className="after:absolute after:inset-0 after:rounded-karte hover:underline">
+              {buchung.geraetName}
+            </Link>
+          </h3>
+          <p className="mt-0.5 text-klein text-schrift">{zeitraumKurz(buchung.von, buchung.bis)}</p>
+          <p className="text-klein text-grau">{andere.filter(Boolean).join(" · ")}</p>
+          <p className={`mt-1.5 inline-block rounded-pille px-3 py-0.5 text-klein font-semibold ${farbe}`}>{status}</p>
+        </div>
+        <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-gruen" />
+      </article>
+    </li>
+  );
+}
+
+// „Meine Buchungen“ (INN-46): zwei Abschnitte, je Buchung Foto, Gerät, Zeitraum, andere Person und Status.
 export default async function BuchungenPage() {
   const ich = await angemeldeteKennung();
   if (!ich) redirect(anmeldenMitZiel("/buchungen"));
 
   const buchungen = await ladeMeineBuchungen();
+  const anMich = buchungen?.filter((b) => b.verleiherId === ich) ?? [];
+  const meine = buchungen?.filter((b) => b.leiherId === ich) ?? [];
+  const abschnitte = [
+    { id: "an-mich", titel: "Anfragen an mich", liste: anMich },
+    { id: "meine", titel: "Meine Anfragen", liste: meine },
+  ].filter((a) => a.liste.length > 0);
 
   return (
     <div className="rahmen pt-6 pb-10 lg:pt-10 lg:pb-16">
@@ -23,38 +67,28 @@ export default async function BuchungenPage() {
         <p role="alert" className="mt-6 rounded-hinweis bg-hell p-4 text-text text-schrift">
           Deine Buchungen lassen sich gerade nicht laden. Versuch es gleich noch einmal.
         </p>
-      ) : buchungen.length === 0 ? (
+      ) : abschnitte.length === 0 ? (
         <p className="mt-6 text-gross text-grau">
-          Du hast noch keine Buchungen.{" "}
+          Noch keine Buchungen.{" "}
           <Link href="/geraete" className="inline-flex min-h-11 items-center font-semibold text-gruen hover:underline">
-            Alle Geräte ansehen
+            Geräte entdecken
           </Link>
         </p>
       ) : (
-        <ul className="mt-6 grid gap-4 lg:mt-8 lg:grid-cols-2">
-          {buchungen.map((b) => {
-            const ichLeihe = b.leiherId === ich;
-            return (
-              <li key={b.id}>
-                <article className="flex h-full flex-col rounded-karte border border-rand bg-weiss p-5 shadow-karte">
-                  <h2 className="text-[20px] leading-tight font-bold text-schrift lg:text-[24px]">
-                    <Link href={`/buchungen/${b.id}`} className="hover:underline">
-                      {b.geraetName}
-                    </Link>
-                  </h2>
-                  <p className="mt-2 text-text text-schrift">{zeitraumKurz(b.von, b.bis)}</p>
-                  <p className="text-text text-grau">
-                    {ichLeihe ? `Du leihst von ${b.verleiherName}` : `${b.leiherName} leiht von dir`}
-                  </p>
-                  <Link href={`/buchungen/${b.id}/chat`} className="knopf mt-4 gap-2 self-start">
-                    <MessageCircle aria-hidden="true" className="size-5" />
-                    Zum Chat
-                  </Link>
-                </article>
-              </li>
-            );
-          })}
-        </ul>
+        <div className="mt-6 grid gap-8 lg:mt-8 lg:grid-cols-2 lg:items-start lg:gap-10">
+          {abschnitte.map((abschnitt, index) => (
+            <section key={abschnitt.id} aria-labelledby={`${abschnitt.id}-titel`}>
+              <h2 id={`${abschnitt.id}-titel`} className="text-unterueberschrift font-bold text-schrift">
+                {abschnitt.titel}
+              </h2>
+              <ul className="mt-3 grid gap-3 lg:mt-4 lg:gap-4">
+                {abschnitt.liste.map((b, i) => (
+                  <BuchungsZeile key={b.id} buchung={b} ich={ich} erstes={index === 0 && i === 0} />
+                ))}
+              </ul>
+            </section>
+          ))}
+        </div>
       )}
     </div>
   );

@@ -40,7 +40,15 @@ export function GeraetZeile({ geraet }: { geraet: GeraetKurz }) {
 }
 
 // Desktop: Karte rechts mit Foto, Name, „Lukas M. · Stiege 2“, Zeitraum und Mietpreis.
-export function GeraetKarte({ geraet, zeitraum }: { geraet: GeraetKurz; zeitraum: Zeitraum | null }) {
+export function GeraetKarte({
+  geraet,
+  zeitraum,
+  hinweis = null,
+}: {
+  geraet: GeraetKurz;
+  zeitraum: Zeitraum | null;
+  hinweis?: string | null; // Hinweis aus dem bestätigten Termin, z. B. „0 € Kaution · Zahlung bei Abholung“
+}) {
   const tage = zeitraum ? anzahlTage(zeitraum.von, zeitraum.bis) : 0;
   return (
     <section
@@ -66,6 +74,7 @@ export function GeraetKarte({ geraet, zeitraum }: { geraet: GeraetKurz; zeitraum
             {preisZeile(geraet, zeitraum)}
           </span>
         </p>
+        {hinweis && <p className="mt-2 text-klein break-words text-grau">{hinweis}</p>}
       </div>
     </section>
   );

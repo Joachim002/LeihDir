@@ -8,6 +8,18 @@ import { CalendarCheck, MapPin, Menu, X } from "lucide-react";
 import { hauptnavigation, istAktiv } from "@/lib/navigation";
 import { useAnmeldung } from "@/components/konto/useAnmeldung";
 import { KontoKnopfDesktop, KontoMenuePunkt } from "@/components/konto/KontoLinks";
+import { zahlOffeneBuchungen } from "@/lib/termin-aktionen";
+
+// Zahl der Buchungen, bei denen ich dran bin (INN-46). Bei null steht nichts.
+function Zahl({ wert }: { wert: number }) {
+  if (wert <= 0) return null;
+  return (
+    <span className="ml-1 inline-flex min-w-6 items-center justify-center rounded-pille bg-gruen px-1.5 text-klein leading-6 font-semibold text-weiss">
+      {wert}
+      <span className="sr-only"> {wert === 1 ? "Buchung wartet" : "Buchungen warten"} auf dich</span>
+    </span>
+  );
+}
 
 export default function Header() {
   const pathname = usePathname();
@@ -16,6 +28,22 @@ export default function Header() {
   const kontoAktiv = istAktiv(pathname, "/profil") || istAktiv(pathname, "/anmelden");
   const buchungenAktiv = istAktiv(pathname, "/buchungen");
   const angemeldet = anmeldung.stand === "angemeldet";
+  const [offeneRoh, setOffene] = useState(0);
+  const offene = angemeldet ? offeneRoh : 0;
+
+  // Beim Laden jeder Seite auf dem Server zählen (unter Row Level Security). Live erst mit „Chat-Extras“.
+  useEffect(() => {
+    if (!angemeldet) return;
+    let aktiv = true;
+    zahlOffeneBuchungen()
+      .then((zahl) => {
+        if (aktiv) setOffene(zahl);
+      })
+      .catch(() => {});
+    return () => {
+      aktiv = false;
+    };
+  }, [angemeldet, pathname]);
 
   // Esc schließt das Menü
   useEffect(() => {
@@ -81,7 +109,7 @@ export default function Header() {
         </p>
 
         {/* Desktop: Anmelden oder Mein Profil (INN-42), angemeldet davor „Meine Buchungen“ (INN-45) */}
-        <div className="hidden lg:ml-5 lg:flex lg:items-center lg:gap-4 xl:ml-8 xl:gap-6">
+        <div className="hidden lg:ml-3 lg:flex lg:items-center lg:gap-2 xl:ml-8 xl:gap-6">
           {angemeldet && (
             <Link
               href="/buchungen"
@@ -91,7 +119,8 @@ export default function Header() {
               }`}
             >
               <CalendarCheck aria-hidden="true" className="size-6 xl:hidden" />
-              <span className="sr-only xl:not-sr-only">Meine Buchungen</span>
+              <span className="sr-only whitespace-nowrap xl:not-sr-only">Meine Buchungen</span>
+              <Zahl wert={offene} />
             </Link>
           )}
           <KontoKnopfDesktop anmeldung={anmeldung} />
@@ -100,8 +129,8 @@ export default function Header() {
         {/* Handy: Menü-Knopf */}
         <button
           type="button"
-          className="flex h-11 w-11 items-center justify-center rounded-hinweis text-schrift lg:hidden"
-          aria-label={offen ? "Menü schließen" : "Menü öffnen"}
+          className="relative flex h-11 w-11 items-center justify-center rounded-hinweis text-schrift lg:hidden"
+          aria-label={offen ? "Menü schließen" : offene > 0 ? `Menü öffnen, ${offene} offen` : "Menü öffnen"}
           aria-expanded={offen}
           aria-controls="handy-menue"
           onClick={() => setOffen((wert) => !wert)}
@@ -110,6 +139,9 @@ export default function Header() {
             <X className="h-6 w-6" aria-hidden="true" />
           ) : (
             <Menu className="h-6 w-6" aria-hidden="true" />
+          )}
+          {!offen && offene > 0 && (
+            <span aria-hidden="true" className="absolute top-1.5 right-1.5 size-2.5 rounded-full bg-gruen" />
           )}
         </button>
       </div>
@@ -150,6 +182,7 @@ export default function Header() {
                   }`}
                 >
                   Meine Buchungen
+                  <Zahl wert={offene} />
                 </Link>
               </li>
             )}

@@ -1,6 +1,16 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+  type KeyboardEvent,
+  type ReactNode,
+} from "react";
+import { useRouter } from "next/navigation";
 import { ArrowDown, WifiOff } from "lucide-react";
 import { initialenAus } from "@/lib/konto";
 import { nachrichtSenden } from "@/lib/chat/chat-aktionen";
@@ -8,6 +18,10 @@ import { MELDUNG_ZU_LANG, pruefeText, uhrzeit, type Nachricht } from "@/lib/chat
 import { useBuchungskanal } from "@/lib/chat/useBuchungskanal";
 
 type Eigene = Nachricht & { stand: "sendet" | "fehler" };
+
+// Zeile in der Mitte des Verlaufs, z. B. „Lukas hat einen Termin vorgeschlagen.“ (INN-46).
+// Sie entsteht auf dem Server aus den Zeitpunkten der Buchung, die nur die Datenbank schreibt.
+export type Ereignis = { id: string; zeit: string; text: string };
 
 type Props = {
   buchungId: string;
@@ -17,6 +31,9 @@ type Props = {
   leerText: string;
   abgesagt: boolean;
   anfang: Nachricht[];
+  ereignisse?: Ereignis[];
+  unten?: ReactNode; // „Termin bestätigen“ oder „Zur bestätigten Buchung“ unter dem Feld
+  einrollen?: boolean; // Handy: beim Öffnen zum Chat rollen
 };
 
 function sortiert(liste: Iterable<Nachricht>) {
@@ -25,7 +42,19 @@ function sortiert(liste: Iterable<Nachricht>) {
 
 // Chat zu einer Buchung (INN-45, Figma „V3 · 08a“). Der Verlauf kommt vom Server, Neues über den
 // privaten Kanal. Eigene Nachrichten stehen sofort da (blass), bis die Datenbank sie gespeichert hat.
-export default function Chat({ buchungId, ich, andere, untertitel, leerText, abgesagt, anfang }: Props) {
+export default function Chat({
+  buchungId,
+  ich,
+  andere,
+  untertitel,
+  leerText,
+  abgesagt,
+  anfang,
+  ereignisse = [],
+  unten,
+  einrollen = true,
+}: Props) {
+  const router = useRouter();
   const [gespeichert, setGespeichert] = useState<Map<string, Nachricht>>(
     () => new Map(anfang.map((n) => [n.id, n])),
   );
@@ -41,9 +70,11 @@ export default function Chat({ buchungId, ich, andere, untertitel, leerText, abg
   // Handy: beim Öffnen so rollen, dass Nachrichten, Feld und Knopf zusammen im Bild stehen.
   // Kurz warten: Next.js rollt nach einem Seitenwechsel selbst nach oben.
   useEffect(() => {
-    if (!window.matchMedia("(max-width: 1023px)").matches) return;
+    if (!einrollen || !window.matchMedia("(max-width: 1023px)").matches) return;
     const zeit = window.setTimeout(() => karte.current?.scrollIntoView({ block: "end" }), 150);
     return () => window.clearTimeout(zeit);
+    // Nur beim Öffnen der Seite.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   function aufnehmen(neue: Nachricht[]) {
@@ -56,7 +87,8 @@ export default function Chat({ buchungId, ich, andere, untertitel, leerText, abg
     setEigene((vorher) => vorher.filter((e) => !neue.some((n) => n.id === e.id)));
   }
 
-  const verbindung = useBuchungskanal(buchungId, aufnehmen);
+  // Buchung geändert (Vorschlag, Bestätigung, Absage): Seite neu vom Server lesen, ohne Neuladen.
+  const verbindung = useBuchungskanal(buchungId, aufnehmen, () => router.refresh());
 
   // Gespeicherte nach Zeit, danach die eigenen, die noch unterwegs sind.
   const alle = useMemo(() => {
@@ -64,7 +96,23 @@ export default function Chat({ buchungId, ich, andere, untertitel, leerText, abg
     return [...sortiert(gespeichert.values()), ...offen];
   }, [gespeichert, eigene]);
 
+  // Nachrichten und Zeilen in der Mitte nach Zeit; Nachrichten unterwegs bleiben am Ende.
+  type Eintrag = { art: "nachricht"; n: Nachricht } | { art: "ereignis"; e: Ereignis };
+  const eintraege = useMemo<Eintrag[]>(() => {
+    const gespeicherte = alle.filter((n) => !("stand" in n));
+    const unterwegs = alle.filter((n) => "stand" in n);
+    const liste: Eintrag[] = [
+      ...gespeicherte.map((n) => ({ art: "nachricht" as const, n })),
+      ...ereignisse.map((e) => ({ art: "ereignis" as const, e })),
+    ];
+    const zeit = (x: Eintrag) => (x.art === "nachricht" ? x.n.erstellt_am : x.e.zeit);
+    liste.sort((a, b) => zeit(a).localeCompare(zeit(b)));
+    return [...liste, ...unterwegs.map((n) => ({ art: "nachricht" as const, n }))];
+  }, [alle, ereignisse]);
+
   const letzte = alle.at(-1);
+  const letzterEintrag = eintraege.at(-1);
+  const letzteId = letzterEintrag ? (letzterEintrag.art === "nachricht" ? letzterEintrag.n.id : letzterEintrag.e.id) : "";
   const neueDa = !amEnde && alle.length > gesehen;
 
   // Neue Nachricht: ins Bild rollen – außer ich habe nach oben gescrollt (dann „Neue Nachricht ↓“).
@@ -73,9 +121,9 @@ export default function Chat({ buchungId, ich, andere, untertitel, leerText, abg
     const el = liste.current;
     if (!el) return;
     if (amEnde || letzte?.absender_id === ich) el.scrollTop = el.scrollHeight;
-    // Nur bei einer neuen letzten Nachricht, nicht bei jedem Scrollen.
+    // Nur bei einem neuen letzten Eintrag, nicht bei jedem Scrollen.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [letzte?.id]);
+  }, [letzteId]);
 
   function beimScrollen() {
     const el = liste.current;
@@ -173,8 +221,19 @@ export default function Chat({ buchungId, ich, andere, untertitel, leerText, abg
           tabIndex={0}
           className="flex h-[max(220px,calc(100dvh-250px))] flex-col gap-4 overflow-y-auto py-4 lg:h-[380px] lg:py-5"
         >
-          {alle.length === 0 && <li className="my-auto text-center text-text text-grau">{leerText}</li>}
-          {alle.map((n) => {
+          {eintraege.length === 0 && <li className="my-auto text-center text-text text-grau">{leerText}</li>}
+          {eintraege.map((eintrag) => {
+            if (eintrag.art === "ereignis") {
+              return (
+                <li key={eintrag.e.id} className="self-center px-2 text-center text-klein text-grau">
+                  <span className="rounded-pille bg-beige px-3 py-1">{eintrag.e.text}</span>{" "}
+                  <time dateTime={eintrag.e.zeit} className="whitespace-nowrap">
+                    {uhrzeit(eintrag.e.zeit)}
+                  </time>
+                </li>
+              );
+            }
+            const n = eintrag.n;
             const meine = n.absender_id === ich;
             const stand = "stand" in n ? (n as Eigene).stand : null;
             return (
@@ -257,11 +316,19 @@ export default function Chat({ buchungId, ich, andere, untertitel, leerText, abg
               {zuLang ? MELDUNG_ZU_LANG : fehler}
             </p>
           )}
-          <button type="submit" className="knopf mt-3 w-full lg:mt-5">
+          <button
+            type="submit"
+            className={
+              unten
+                ? "mt-3 flex min-h-[var(--hoehe-knopf)] w-full items-center justify-center rounded-pille border border-gruen bg-weiss px-8 text-text font-semibold text-gruen hover:bg-hell lg:mt-5"
+                : "knopf mt-3 w-full lg:mt-5"
+            }
+          >
             Nachricht senden
           </button>
         </form>
       )}
+      {unten && <div className="mt-3 lg:mt-4">{unten}</div>}
     </section>
   );
 }
