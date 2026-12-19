@@ -11,3 +11,4 @@
 - 2026-12-12 — Pakete @supabase/supabase-js und @supabase/ssr (0.12.x); Sitzung über Cookies, Prüfung auf dem Server mit getClaims() — Entscheidung Markus, 12.12.
 - 2026-12-12 — Anfragen und Nachrichten liegen in der Datenbank; kein Mail-Dienst, neue Anfragen sehe ich nur in der App; ersetzt mailto: aus INN-17 ab „Zeitraum wählen und Anfrage senden“ — Entscheidung Markus, 12.12.
 - 2026-12-12 — Chat live mit Supabase Realtime (Broadcast aus der Datenbank, privater Kanal pro Buchung); kein Chat-Dienst, keine Chat-Bibliothek — Entscheidung Markus, 12.12.
+- 2026-12-12 — Anfrage mit Zeitraum in der Datenbank (Tabelle buchungen, Funktion für das Anlegen); mailto: und NEXT_PUBLIC_LEIHANFRAGE_EMPFAENGER entfallen — Entscheidung Markus, 12.12.

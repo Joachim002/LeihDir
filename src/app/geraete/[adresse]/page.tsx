@@ -4,7 +4,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { MapPin } from "lucide-react";
 import { FehlerSeite } from "@/components/LadeFehler";
-import { anfrageAdresse, ladeGeraet, preisTeile, vorname } from "@/lib/geraete";
+import Schrittleiste from "@/components/Schrittleiste";
+import { angemeldeteKennung } from "@/lib/anmeldung";
+import { ladeGeraet, preisTeile, vorname, zeitraumAdresse } from "@/lib/geraete";
 
 // Die Seite entsteht bei jedem Aufruf aus der Datenbank (INN-43): Ein neues Gerät hat sofort eine Seite.
 // Unbekannte Adressen zeigen not-found.tsx.
@@ -22,13 +24,15 @@ export default async function GeraetPage({ params }: PageProps<"/geraete/[adress
   if (!geraet) notFound();
 
   const preis = preisTeile(geraet);
-  const anfrage = anfrageAdresse(geraet);
+  const zeitraum = zeitraumAdresse(geraet);
+  const meinGeraet = (await angemeldeteKennung()) === geraet.besitzerId;
 
   return (
-    <div className="rahmen pt-6 lg:pt-8">
+    <div className="rahmen pt-4 lg:pt-[27px]">
+      <Schrittleiste aktuell={1} />
       <Link
         href="/geraete"
-        className="inline-flex min-h-11 items-center gap-2 text-text font-semibold text-gruen hover:underline lg:text-[19px]"
+        className="mt-3 inline-flex min-h-11 lg:mt-5 items-center gap-2 text-text font-semibold text-gruen hover:underline lg:text-[19px]"
       >
         <span aria-hidden="true">‹</span> Alle Geräte
       </Link>
@@ -93,8 +97,7 @@ export default async function GeraetPage({ params }: PageProps<"/geraete/[adress
           <div className="mt-4 border-t border-linie pt-5 lg:mt-6 lg:pt-7">
             <h2 className="text-[20px] font-semibold text-schrift lg:text-[24px]">Transparent ausleihen</h2>
             <p className="mt-2 text-gross text-grau">
-              Den Mietpreis siehst du vor der Anfrage. Abholung und alles Weitere klärst du per Mail mit der
-              verleihenden Person.
+              Wähle den Zeitraum. Den Mietpreis siehst du vor der Anfrage. Die Abholung klärst du im Chat.
             </p>
           </div>
 
@@ -106,9 +109,15 @@ export default async function GeraetPage({ params }: PageProps<"/geraete/[adress
             </div>
           </div>
 
-          <Link href={anfrage} className="knopf mt-5 w-full lg:mt-8">
-            Anfrage senden
-          </Link>
+          {meinGeraet ? (
+            <p className="mt-5 flex min-h-knopf items-center justify-center rounded-pille bg-hell px-6 text-text font-semibold text-gruen lg:mt-8">
+              Das ist dein Gerät.
+            </p>
+          ) : (
+            <Link href={zeitraum} className="knopf mt-5 w-full lg:mt-8">
+              Zeitraum auswählen
+            </Link>
+          )}
           <p className="mt-3 text-klein text-grau lg:mt-6 lg:text-[17px]">Noch keine verbindliche Buchung</p>
 
           <div className="mt-3 border-t border-rand pt-2 lg:mt-4 lg:pt-3">
@@ -122,15 +131,19 @@ export default async function GeraetPage({ params }: PageProps<"/geraete/[adress
         </section>
       </div>
 
-      {/* Nur am Handy: Leiste klebt unten, damit „Anfrage senden“ ohne Scrollen erreichbar ist */}
+      {/* Nur am Handy: Leiste klebt unten, damit „Zeitraum auswählen“ ohne Scrollen erreichbar ist */}
       <div className="sticky bottom-0 z-10 -mx-4 flex items-center justify-between gap-3 border-t border-linie bg-weiss px-4 py-3 sm:-mx-8 sm:px-8 lg:hidden">
         <p className="min-w-0 text-text text-schrift">
           <span className="font-bold text-gruen">{preis.betrag}</span>
           {preis.einheit && <span className="text-grau"> {preis.einheit}</span>}
         </p>
-        <Link href={anfrage} className="knopf shrink-0 px-6">
-          Anfrage senden
-        </Link>
+        {meinGeraet ? (
+          <p className="shrink-0 text-text font-semibold text-gruen">Das ist dein Gerät.</p>
+        ) : (
+          <Link href={zeitraum} className="knopf shrink-0 px-6">
+            Zeitraum auswählen
+          </Link>
+        )}
       </div>
     </div>
   );

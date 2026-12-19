@@ -7,6 +7,8 @@ import { createClient } from "@/lib/supabase/server";
 export type Kategorie = "Werkzeug" | "Technik" | "Haushalt" | "Outdoor" | "Sport" | "Garten";
 
 export type Geraet = {
+  id: string;
+  besitzerId: string;
   name: string;
   adresse: string; // Teil der URL: /geraete/<adresse>
   kategorie: Kategorie;
@@ -21,9 +23,11 @@ export type Geraet = {
 };
 
 const spalten =
-  "adresse, name, kategorie, ort, preis_pro_tag, verleiht, beispiel, foto, beschreibung, zubehoer, suchwoerter";
+  "id, besitzer_id, adresse, name, kategorie, ort, preis_pro_tag, verleiht, beispiel, foto, beschreibung, zubehoer, suchwoerter";
 
 type Zeile = {
+  id: string;
+  besitzer_id: string;
   adresse: string;
   name: string;
   kategorie: Kategorie;
@@ -46,6 +50,8 @@ function sicheresFoto(zeile: Zeile) {
 
 function ausZeile(zeile: Zeile): Geraet {
   return {
+    id: zeile.id,
+    besitzerId: zeile.besitzer_id,
     name: zeile.name,
     adresse: zeile.adresse,
     kategorie: zeile.kategorie,
@@ -107,8 +113,13 @@ export function geraetAdresse(geraet: Geraet) {
   return `/geraete/${geraet.adresse}`;
 }
 
-export function anfrageAdresse(geraet: Geraet) {
-  return `${geraetAdresse(geraet)}/anfrage`;
+export function zeitraumAdresse(geraet: Geraet, von?: string, bis?: string) {
+  const basis = `${geraetAdresse(geraet)}/zeitraum`;
+  return von && bis ? `${basis}?von=${von}&bis=${bis}` : basis;
+}
+
+export function anfrageAdresse(geraet: Geraet, von: string, bis: string) {
+  return `${geraetAdresse(geraet)}/anfrage?von=${von}&bis=${bis}`;
 }
 
 // 8 → „8 € / Tag“; null → „Preis auf Anfrage“ (Karten, Im Fokus, Kategorien)
