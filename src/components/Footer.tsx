@@ -43,7 +43,7 @@ export default function Footer() {
         </div>
 
         <p className="mt-8 border-t border-weiss/30 pt-6 text-klein">
-          LeihDir · Lokal. Einfach. Nachhaltig.
+          © {new Date().getFullYear()} LeihDir · Lokal. Einfach. Nachhaltig.
         </p>
       </div>
     </footer>

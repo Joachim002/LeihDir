@@ -15,12 +15,6 @@ const vorteile = [
 
 const beliebt = ["akkuschrauber", "kamera", "sup-board", "beamer"];
 
-const rezensionen = [
-  { text: "Super einfach und eine tolle Alternative zum Kaufen!", name: "Lukas M." },
-  { text: "Ich finde immer genau das, was ich gerade brauche.", name: "Julia S." },
-  { text: "Nachhaltig, günstig und unkompliziert – top!", name: "Daniel K." },
-];
-
 const vertrauen = [
   {
     icon: Banknote,
@@ -146,14 +140,14 @@ export default function Home() {
               Kleine Mietpreise.
             </h2>
             <p className="mt-4 text-unterueberschrift font-semibold text-dunkelgruen lg:mt-6 lg:text-[27px]">
-              Bosch Professional Akkuschrauber
+              {fokus.name}
             </p>
             <p className="mt-2 max-w-[550px] text-text text-grau lg:mt-4 lg:text-[22px] lg:leading-snug">
               Für dein nächstes Projekt. Leihen statt kaufen – ganz in deiner Nähe.
             </p>
-            <p className="mt-4 text-[24px] font-semibold text-gruen lg:mt-7 lg:text-[31px]">8 € / Tag</p>
+            <p className="mt-4 text-[24px] font-semibold text-gruen lg:mt-7 lg:text-[31px]">{fokus.preis}</p>
             <Link href={geraetAdresse(fokus)} className="knopf mt-5 lg:mt-6 lg:w-[314px] lg:text-[20px]">
-              Bohrmaschine entdecken
+              {fokus.name} entdecken
             </Link>
           </div>
           <div className="relative aspect-[628/426] w-full overflow-hidden rounded-[24px] lg:w-[628px] lg:shrink-0">
@@ -191,38 +185,6 @@ export default function Home() {
             </li>
           ))}
         </ul>
-      </section>
-
-      {/* 7 · Was unsere Nutzer:innen sagen */}
-      <section aria-labelledby="titel-rezensionen" className="mt-12 bg-band py-10 lg:mt-16 lg:py-[33px] lg:pb-[25px]">
-        <div className="rahmen">
-          <p className="text-klein font-semibold text-gruen lg:text-[16px]">ERFAHRUNGEN AUS DER NACHBARSCHAFT</p>
-          <h2
-            id="titel-rezensionen"
-            className="mt-1 text-titel font-bold tracking-[-0.035em] text-dunkelgruen lg:text-[46px] lg:leading-tight"
-          >
-            Was unsere Nutzer:innen sagen
-          </h2>
-          <p className="mt-1 text-text text-grau lg:mt-1.5 lg:text-[19px]">Beispielrezensionen für den Designprototyp</p>
-          <ul className="mt-5 grid grid-cols-1 gap-4 lg:mt-6 lg:grid-cols-3 lg:gap-6">
-            {rezensionen.map((rezension) => (
-              <li key={rezension.name}>
-                <figure className="flex h-full flex-col rounded-karte border border-rand bg-weiss px-6 pt-2 pb-4 shadow-karte lg:min-h-[252px] lg:rounded-[24px]">
-                  <span aria-hidden="true" className="font-zitat text-[64px] leading-none text-gruen">
-                    “
-                  </span>
-                  <blockquote className="text-gross font-medium tracking-[-0.02em] text-dunkelgruen lg:mt-1 lg:text-[23px] lg:leading-snug">
-                    {rezension.text}
-                  </blockquote>
-                  <figcaption className="mt-auto border-t border-rand pt-3 lg:pt-4">
-                    <span className="block text-text font-semibold text-schrift lg:text-[19px]">{rezension.name}</span>
-                    <span className="block text-klein text-grau lg:text-[14px]">Beispielrezension</span>
-                  </figcaption>
-                </figure>
-              </li>
-            ))}
-          </ul>
-        </div>
       </section>
 
       {/* 8 · So funktioniert’s */}
