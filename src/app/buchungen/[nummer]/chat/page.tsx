@@ -1,18 +1,22 @@
 import type { Metadata } from "next";
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { ChevronDown, ChevronLeft } from "lucide-react";
-import Chat from "@/components/chat/Chat";
+import { ChevronLeft } from "lucide-react";
+import Chat, { type Ereignis } from "@/components/chat/Chat";
+import TerminBestaetigen from "@/components/termin/TerminBestaetigen";
+import TerminFormular from "@/components/termin/TerminFormular";
+import TerminKarte from "@/components/termin/TerminKarte";
 import Schrittleiste from "@/components/Schrittleiste";
-import { anzahlTage, euro, tageText, zeitraumKurz, zeitraumLang } from "@/lib/anfrage";
 import { anmeldenMitZiel, angemeldeteKennung } from "@/lib/anmeldung";
 import { istAbgesagt, ladeBuchung, vorname } from "@/lib/buchungen";
 import { alsNachricht, ANZAHL_LADEN, type Nachricht } from "@/lib/chat/nachrichten";
 import { createClient } from "@/lib/supabase/server";
+import { terminKurz } from "@/lib/termin";
 
 export const metadata: Metadata = { title: "Übergabe vereinbaren" };
 
-// Chat zu einer Buchung (INN-45, Figma „V3 · 08a“). Nur die zwei Personen der Buchung sehen ihn;
+// Chat zu einer Buchung (INN-45, Figma „V3 · 08a“; Terminvorschlag INN-46, „V3 · 08b“ und „V3 · 10“). Nur die zwei Personen der Buchung sehen ihn;
 // für alle anderen gibt es die Seite nicht (Row Level Security).
 export default async function ChatPage({ params }: PageProps<"/buchungen/[nummer]/chat">) {
   const { nummer } = await params;
@@ -42,8 +46,46 @@ export default async function ChatPage({ params }: PageProps<"/buchungen/[nummer
   const leerText = ichLeihe
     ? `Noch keine Nachrichten. Schreib ${andererVorname}, wann du „${geraet}“ abholen möchtest.`
     : `Noch keine Nachrichten. Schreib ${andererVorname}, wann „${geraet}“ abgeholt werden kann.`;
-  const tage = anzahlTage(buchung.von, buchung.bis);
-  const preis = buchung.gesamtpreis === null ? "Preis auf Anfrage" : euro(buchung.gesamtpreis);
+
+  // Zeilen in der Mitte des Verlaufs aus den Zeitpunkten der Buchung (schreibt nur die Datenbank).
+  const wer = (kennung: string, name: string) => (kennung === ich ? "Du hast" : `${vorname(name)} hat`);
+  const ereignisse: Ereignis[] = [];
+  if (buchung.vorgeschlagenAm && buchung.status !== "angefragt") {
+    ereignisse.push({
+      id: "vorgeschlagen",
+      zeit: buchung.vorgeschlagenAm,
+      text: `${wer(buchung.verleiherId, buchung.verleiherName)} einen Termin vorgeschlagen.`,
+    });
+  }
+  if (buchung.bestaetigtAm) {
+    ereignisse.push({
+      id: "bestaetigt",
+      zeit: buchung.bestaetigtAm,
+      text: `${wer(buchung.leiherId, buchung.leiherName)} den Termin bestätigt.`,
+    });
+  }
+  if (buchung.abgesagtAm) {
+    ereignisse.push({
+      id: "abgesagt",
+      zeit: buchung.abgesagtAm,
+      text: `${wer(buchung.verleiherId, buchung.verleiherName)} abgesagt.`,
+    });
+  }
+
+  let unten: ReactNode = null;
+  if (ichLeihe && buchung.status === "vorgeschlagen") {
+    const kurz =
+      buchung.abholung && buchung.rueckgabe
+        ? `Vorschlag: ${terminKurz(buchung.abholung)} bis ${terminKurz(buchung.rueckgabe)} · ${buchung.treffpunkt ?? ""}`
+        : "Vorschlag ansehen: oben auf der Seite";
+    unten = <TerminBestaetigen buchungId={buchung.id} kurz={kurz} />;
+  } else if (buchung.status === "bestaetigt") {
+    unten = (
+      <Link href={`/buchungen/${buchung.id}`} className="knopf w-full">
+        Zur bestätigten Buchung
+      </Link>
+    );
+  }
 
   return (
     <div className="rahmen pt-4 pb-10 lg:pt-[27px] lg:pb-[64px]">
@@ -58,54 +100,41 @@ export default async function ChatPage({ params }: PageProps<"/buchungen/[nummer
       </Link>
       <h1 className="text-titel font-bold text-dunkelgruen">Übergabe vereinbaren</h1>
 
-      {/* Handy: Zeitraum und Preis eingeklappt über den Nachrichten */}
-      <details className="group mt-4 rounded-karte border border-rand bg-weiss shadow-karte lg:hidden">
-        <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-4 py-2 [&::-webkit-details-marker]:hidden">
-          <span className="text-klein">
-            <span className="font-semibold tracking-[0.02em] text-gruen uppercase">Angefragter Zeitraum</span>
-            <span className="block text-schrift">
-              {zeitraumKurz(buchung.von, buchung.bis)} · {preis}
-            </span>
-          </span>
-          <ChevronDown aria-hidden="true" className="size-5 shrink-0 text-gruen transition-transform group-open:rotate-180" />
-        </summary>
-        <div className="border-t border-linie px-4 py-3 text-text text-schrift">
-          <p>{zeitraumLang(buchung.von, buchung.bis)}</p>
-          <p className="text-grau">{tageText(tage)}</p>
-          <p className="mt-2 flex items-baseline justify-between gap-4 rounded-hinweis bg-hell px-3 py-2">
-            <span>Mietpreis</span>
-            <span className="font-bold text-gruen">{preis}</span>
-          </p>
-        </div>
-      </details>
-
       <div className="mt-4 grid grid-cols-1 gap-4 lg:mt-6 lg:grid-cols-[750fr_400fr] lg:items-start lg:gap-[37px]">
-        <Chat
-          buchungId={buchung.id}
-          ich={ich}
-          andere={{ anzeigename: andererName, vorname: andererVorname }}
-          untertitel={`${geraet} · Anfrage`}
-          leerText={leerText}
-          abgesagt={istAbgesagt(buchung.status)}
-          anfang={anfang}
-        />
+        <div className="order-2 lg:order-1">
+          <Chat
+            buchungId={buchung.id}
+            ich={ich}
+            andere={{ anzeigename: andererName, vorname: andererVorname }}
+            untertitel={`${geraet} · Anfrage`}
+            leerText={leerText}
+            abgesagt={istAbgesagt(buchung.status)}
+            anfang={anfang}
+            ereignisse={ereignisse}
+            unten={unten}
+            einrollen={ichLeihe || buchung.status !== "angefragt"}
+          />
+        </div>
 
-        {/* Desktop: Karte rechts */}
-        <section
-          aria-labelledby="zeitraum-titel"
-          className="hidden rounded-[24px] border border-rand bg-weiss p-6 shadow-karte lg:block"
-        >
-          <h2 id="zeitraum-titel" className="text-klein font-semibold tracking-[0.02em] text-gruen uppercase">
-            Angefragter Zeitraum
-          </h2>
-          <p className="mt-5 text-[25px] leading-tight font-bold text-schrift">{geraet}</p>
-          <p className="mt-4 text-gross font-semibold text-schrift">{zeitraumLang(buchung.von, buchung.bis)}</p>
-          <p className="mt-1 text-gross text-grau">{tageText(tage)}</p>
-          <p className="mt-8 flex items-baseline justify-between gap-4 rounded-[14px] bg-hell px-4 py-6">
-            <span className="text-gross text-schrift">Mietpreis</span>
-            <span className="text-[28px] font-bold text-gruen">{preis}</span>
-          </p>
-        </section>
+        {/* Handy: über dem Chat; Desktop: rechts */}
+        <div className="order-1 flex flex-col gap-4 lg:order-2 lg:gap-6">
+          <TerminKarte buchung={buchung} ich={ich} />
+          {!ichLeihe && (
+            <TerminFormular
+              buchungId={buchung.id}
+              von={buchung.von}
+              bis={buchung.bis}
+              status={buchung.status}
+              andererVorname={andererVorname}
+              bisher={{
+                abholung: buchung.abholung,
+                rueckgabe: buchung.rueckgabe,
+                treffpunkt: buchung.treffpunkt,
+                hinweis: buchung.hinweis,
+              }}
+            />
+          )}
+        </div>
       </div>
     </div>
   );

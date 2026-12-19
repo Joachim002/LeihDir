@@ -9,9 +9,16 @@ export type Verbindung = "verbinde" | "verbunden" | "weg";
 // Privater Kanal „buchung:<id>“ (INN-45). Zuhören dürfen nur die zwei Personen der Buchung (Regeln auf
 // realtime.messages). Der Browser sendet hier nie selbst – neue Nachrichten schickt die Datenbank.
 // Nach jedem (Wieder-)Verbinden liest der Hook die letzten Nachrichten neu, damit nichts fehlt.
-export function useBuchungskanal(buchungId: string, beiNachrichten: (neue: Nachricht[]) => void): Verbindung {
+// Ändert sich die Buchung (INN-46), meldet die Datenbank „UPDATE“; dann ruft der Hook beiAenderung auf.
+// Der Inhalt der Meldung wird nie angezeigt – die Seite liest die Buchung neu aus der Datenbank.
+export function useBuchungskanal(
+  buchungId: string,
+  beiNachrichten: (neue: Nachricht[]) => void,
+  beiAenderung: () => void,
+): Verbindung {
   const [verbindung, setVerbindung] = useState<Verbindung>("verbinde");
   const melden = useEffectEvent(beiNachrichten);
+  const geaendert = useEffectEvent(beiAenderung);
 
   useEffect(() => {
     const supabase = createClient();
@@ -38,7 +45,9 @@ export function useBuchungskanal(buchungId: string, beiNachrichten: (neue: Nachr
       .on("broadcast", { event: "INSERT" }, (nachricht) => {
         const neu = alsNachricht((nachricht.payload as { record?: unknown } | undefined)?.record);
         if (neu) melden([neu]);
-      });
+      })
+      .on("broadcast", { event: "UPDATE" }, () => geaendert());
+    let schonVerbunden = false;
 
     function offline() {
       setVerbindung("weg");
@@ -47,6 +56,7 @@ export function useBuchungskanal(buchungId: string, beiNachrichten: (neue: Nachr
     // sonst meldet sich der Kanal nach dem Neuverbinden selbst mit SUBSCRIBED.
     async function online() {
       if ((await nachlesen()) && aktiv && kanal.state === "joined") setVerbindung("verbunden");
+      if (aktiv) geaendert();
     }
     window.addEventListener("offline", offline);
     window.addEventListener("online", online);
@@ -61,6 +71,9 @@ export function useBuchungskanal(buchungId: string, beiNachrichten: (neue: Nachr
         if (status === "SUBSCRIBED") {
           setVerbindung("verbunden");
           nachlesen();
+          // Nach einem Neuverbinden könnte eine Änderung der Buchung verpasst sein.
+          if (schonVerbunden) geaendert();
+          schonVerbunden = true;
         } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
           setVerbindung("weg");
           if (status === "CHANNEL_ERROR") console.error("Chat-Kanal abgelehnt:", fehler?.message ?? status);
