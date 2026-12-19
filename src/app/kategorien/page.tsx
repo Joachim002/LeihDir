@@ -3,16 +3,16 @@ import Image from "next/image";
 import Link from "next/link";
 import KategorieKacheln from "@/components/KategorieKacheln";
 import Suchleiste from "@/components/Suchleiste";
-import { findeGeraet, geraete } from "@/lib/geraete";
 
 export const metadata: Metadata = {
   title: "Kategorien",
 };
 
 // Übersicht der Kategorien (INN-18, Figma „V3 · 02 Kategorien“)
-export default function KategorienPage() {
-  const akkuschrauber = findeGeraet("akkuschrauber") ?? geraete[0];
+// Das Foto im Abschnitt „Alles fürs Heimwerken“ ist ein festes Bild, keine Gerätekarte.
+const heimwerkenFoto = "/bilder/geraete/akkuschrauber.png";
 
+export default function KategorienPage() {
   return (
     <div className="rahmen pt-6 pb-12 lg:pt-8 lg:pb-[60px]">
       <Link
@@ -38,7 +38,7 @@ export default function KategorienPage() {
       >
         <div className="relative aspect-[430/252] w-full overflow-hidden rounded-bild lg:w-[430px] lg:shrink-0">
           <Image
-            src={akkuschrauber.foto}
+            src={heimwerkenFoto}
             alt=""
             fill
             sizes="(min-width: 1024px) 430px, 100vw"

@@ -3,23 +3,22 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { MapPin } from "lucide-react";
-import { anfrageAdresse, findeGeraet, geraete, preisTeile, vorname } from "@/lib/geraete";
+import { FehlerSeite } from "@/components/LadeFehler";
+import { anfrageAdresse, ladeGeraet, preisTeile, vorname } from "@/lib/geraete";
 
-// Alle zehn Geräte werden beim Build fertig gebaut. Andere Adressen zeigen not-found.tsx.
-export function generateStaticParams() {
-  return geraete.map((geraet) => ({ adresse: geraet.adresse }));
-}
-
+// Die Seite entsteht bei jedem Aufruf aus der Datenbank (INN-43): Ein neues Gerät hat sofort eine Seite.
+// Unbekannte Adressen zeigen not-found.tsx.
 export async function generateMetadata({ params }: PageProps<"/geraete/[adresse]">): Promise<Metadata> {
   const { adresse } = await params;
-  const geraet = findeGeraet(adresse);
-  return { title: geraet ? geraet.name : "Gerät nicht gefunden" };
+  const { geraet, fehler } = await ladeGeraet(adresse);
+  return { title: geraet ? geraet.name : fehler ? "Gerät" : "Gerät nicht gefunden" };
 }
 
 // Seite eines Geräts (INN-16, Figma „V3 · 04 Produktdetails“)
 export default async function GeraetPage({ params }: PageProps<"/geraete/[adresse]">) {
   const { adresse } = await params;
-  const geraet = findeGeraet(adresse);
+  const { geraet, fehler } = await ladeGeraet(adresse);
+  if (fehler) return <FehlerSeite />;
   if (!geraet) notFound();
 
   const preis = preisTeile(geraet);

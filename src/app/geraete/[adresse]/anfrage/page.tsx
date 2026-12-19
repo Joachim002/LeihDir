@@ -1,22 +1,20 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import AnfrageFormular from "@/components/AnfrageFormular";
-import { findeGeraet, geraetAdresse, geraete, preisTeile } from "@/lib/geraete";
+import { FehlerSeite } from "@/components/LadeFehler";
+import { geraetAdresse, ladeGeraet, preisTeile } from "@/lib/geraete";
 
-// Anfrage für ein Gerät (INN-17). Alle zehn Geräte werden beim Build fertig gebaut.
-export function generateStaticParams() {
-  return geraete.map((geraet) => ({ adresse: geraet.adresse }));
-}
-
+// Anfrage für ein Gerät (INN-17). Die Seite entsteht bei jedem Aufruf aus der Datenbank (INN-43).
 export async function generateMetadata({ params }: PageProps<"/geraete/[adresse]/anfrage">): Promise<Metadata> {
   const { adresse } = await params;
-  const geraet = findeGeraet(adresse);
-  return { title: geraet ? `Anfrage: ${geraet.name}` : "Gerät nicht gefunden" };
+  const { geraet, fehler } = await ladeGeraet(adresse);
+  return { title: geraet ? `Anfrage: ${geraet.name}` : fehler ? "Anfrage" : "Gerät nicht gefunden" };
 }
 
 export default async function AnfragePage({ params }: PageProps<"/geraete/[adresse]/anfrage">) {
   const { adresse } = await params;
-  const geraet = findeGeraet(adresse);
+  const { geraet, fehler } = await ladeGeraet(adresse);
+  if (fehler) return <FehlerSeite />;
   if (!geraet) notFound();
 
   const preis = preisTeile(geraet);

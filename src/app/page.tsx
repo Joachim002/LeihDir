@@ -3,8 +3,9 @@ import Link from "next/link";
 import { Banknote, Leaf, MapPin, MessageCircle } from "lucide-react";
 import GeraeteKarte from "@/components/GeraeteKarte";
 import KategorieKacheln from "@/components/KategorieKacheln";
+import LadeFehler from "@/components/LadeFehler";
 import Suchleiste from "@/components/Suchleiste";
-import { findeGeraet, geraete, geraetAdresse } from "@/lib/geraete";
+import { geraetAdresse, ladeGeraete, preisText } from "@/lib/geraete";
 import { schritte } from "@/lib/schritte";
 
 const vorteile = [
@@ -35,9 +36,10 @@ const vertrauen = [
 
 const textlink = "inline-flex min-h-11 items-center font-semibold text-gruen hover:underline";
 
-export default function Home() {
-  const fokus = findeGeraet("akkuschrauber") ?? geraete[0];
-  const beliebteGeraete = beliebt.map((adresse) => findeGeraet(adresse)).filter((g) => g !== undefined);
+export default async function Home() {
+  const geraete = await ladeGeraete();
+  const fokus = geraete ? (geraete.find((g) => g.adresse === "akkuschrauber") ?? geraete[0]) : undefined;
+  const beliebteGeraete = (geraete ?? []).filter((g) => beliebt.includes(g.adresse));
 
   return (
     <>
@@ -139,26 +141,34 @@ export default function Home() {
               <br />
               Kleine Mietpreise.
             </h2>
-            <p className="mt-4 text-unterueberschrift font-semibold text-dunkelgruen lg:mt-6 lg:text-[27px]">
-              {fokus.name}
-            </p>
-            <p className="mt-2 max-w-[550px] text-text text-grau lg:mt-4 lg:text-[22px] lg:leading-snug">
-              Für dein nächstes Projekt. Leihen statt kaufen – ganz in deiner Nähe.
-            </p>
-            <p className="mt-4 text-[24px] font-semibold text-gruen lg:mt-7 lg:text-[31px]">{fokus.preis}</p>
-            <Link href={geraetAdresse(fokus)} className="knopf mt-5 lg:mt-6 lg:w-[314px] lg:text-[20px]">
-              {fokus.name} entdecken
-            </Link>
+            {fokus ? (
+              <>
+                <p className="mt-4 text-unterueberschrift font-semibold text-dunkelgruen lg:mt-6 lg:text-[27px]">
+                  {fokus.name}
+                </p>
+                <p className="mt-2 max-w-[550px] text-text text-grau lg:mt-4 lg:text-[22px] lg:leading-snug">
+                  Für dein nächstes Projekt. Leihen statt kaufen – ganz in deiner Nähe.
+                </p>
+                <p className="mt-4 text-[24px] font-semibold text-gruen lg:mt-7 lg:text-[31px]">{preisText(fokus)}</p>
+                <Link href={geraetAdresse(fokus)} className="knopf mt-5 lg:mt-6 lg:w-[314px] lg:text-[20px]">
+                  {fokus.name} entdecken
+                </Link>
+              </>
+            ) : (
+              <LadeFehler className="mt-4 lg:mt-6" />
+            )}
           </div>
-          <div className="relative aspect-[628/426] w-full overflow-hidden rounded-[24px] lg:w-[628px] lg:shrink-0">
-            <Image
-              src={fokus.foto}
-              alt=""
-              fill
-              sizes="(min-width: 1024px) 628px, 100vw"
-              className="object-cover"
-            />
-          </div>
+          {fokus && (
+            <div className="relative aspect-[628/426] w-full overflow-hidden rounded-[24px] lg:w-[628px] lg:shrink-0">
+              <Image
+                src={fokus.foto}
+                alt=""
+                fill
+                sizes="(min-width: 1024px) 628px, 100vw"
+                className="object-cover"
+              />
+            </div>
+          )}
         </div>
       </section>
 
@@ -178,13 +188,17 @@ export default function Home() {
             Alle Angebote →
           </Link>
         </div>
-        <ul className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:mt-6 lg:grid-cols-4 lg:gap-6">
-          {beliebteGeraete.map((geraet) => (
-            <li key={geraet.adresse}>
-              <GeraeteKarte geraet={geraet} />
-            </li>
-          ))}
-        </ul>
+        {geraete === null ? (
+          <LadeFehler className="mt-4 lg:mt-6" />
+        ) : (
+          <ul className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:mt-6 lg:grid-cols-4 lg:gap-6">
+            {beliebteGeraete.map((geraet) => (
+              <li key={geraet.adresse}>
+                <GeraeteKarte geraet={geraet} />
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
 
       {/* 8 · So funktioniert’s */}
