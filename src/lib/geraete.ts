@@ -1,5 +1,8 @@
-// Die zehn Geräte aus INN-15 – fest im Code (Slice 1, keine Datenbank).
-// Die Reihenfolge hier ist die Reihenfolge in der App.
+import { cache } from "react";
+import { createClient } from "@/lib/supabase/server";
+
+// Geräte aus der Datenbank (Tabelle „geraete“, INN-43). Lesen geht ohne Anmeldung.
+// Die Reihenfolge in der App ist die Spalte „reihenfolge“.
 
 export type Kategorie = "Werkzeug" | "Technik" | "Haushalt" | "Outdoor" | "Sport" | "Garten";
 
@@ -8,7 +11,7 @@ export type Geraet = {
   adresse: string; // Teil der URL: /geraete/<adresse>
   kategorie: Kategorie;
   ort: string;
-  preis: string;
+  preisProTag: number | null; // ganze Euro; null = „Preis auf Anfrage“
   verleiht: string;
   beispiel: boolean; // true = Beispielgerät, false = echtes Gerät
   foto: string;
@@ -17,138 +20,78 @@ export type Geraet = {
   suchwoerter: string[];
 };
 
-export const geraete: Geraet[] = [
-  {
-    name: "Bosch Akkuschrauber",
-    adresse: "akkuschrauber",
-    kategorie: "Werkzeug",
-    ort: "Stiege 2",
-    preis: "8 € / Tag",
-    verleiht: "Lukas M.",
-    beispiel: false,
-    foto: "/bilder/geraete/akkuschrauber.png",
-    beschreibung: "Für dein nächstes Heimwerkerprojekt: bohrt und schraubt in Holz und Wand.",
-    zubehoer: ["2 Akkus", "Ladegerät", "Bohrer- und Bit-Set"],
-    suchwoerter: ["bohrmaschine", "bohrer", "akkubohrer", "akkuschrauber", "schrauber", "bosch"],
+const spalten =
+  "adresse, name, kategorie, ort, preis_pro_tag, verleiht, beispiel, foto, beschreibung, zubehoer, suchwoerter";
+
+type Zeile = {
+  adresse: string;
+  name: string;
+  kategorie: Kategorie;
+  ort: string;
+  preis_pro_tag: number | null;
+  verleiht: string;
+  beispiel: boolean;
+  foto: string;
+  beschreibung: string;
+  zubehoer: string[];
+  suchwoerter: string[];
+};
+
+// Nur Bilder aus dem eigenen Ordner public/bilder/. Eine fremde Adresse in der Datenbank
+// würde die Seite für alle abstürzen lassen; dann zeigt die App das Bild der Kategorie.
+function sicheresFoto(zeile: Zeile) {
+  if (/^\/bilder\/[a-z0-9/_-]+\.(png|jpe?g|webp)$/.test(zeile.foto)) return zeile.foto;
+  return kategorien.find((k) => k.name === zeile.kategorie)?.bild ?? "/bilder/kategorien/werkzeug.png";
+}
+
+function ausZeile(zeile: Zeile): Geraet {
+  return {
+    name: zeile.name,
+    adresse: zeile.adresse,
+    kategorie: zeile.kategorie,
+    ort: zeile.ort,
+    preisProTag: zeile.preis_pro_tag,
+    verleiht: zeile.verleiht,
+    beispiel: zeile.beispiel,
+    foto: sicheresFoto(zeile),
+    beschreibung: zeile.beschreibung,
+    zubehoer: zeile.zubehoer,
+    suchwoerter: zeile.suchwoerter,
+  };
+}
+
+// Alle Geräte in der Reihenfolge der App. null = Datenbank nicht erreichbar (Fehler steht im Server-Log).
+export const ladeGeraete = cache(async (): Promise<Geraet[] | null> => {
+  // Außerhalb von try: cookies() meldet Next.js so, dass die Seite bei jedem Aufruf neu entsteht.
+  const supabase = await createClient();
+  try {
+    const { data, error } = await supabase
+      .from("geraete")
+      .select(spalten)
+      .order("reihenfolge", { ascending: true })
+      .order("name", { ascending: true });
+    if (error) throw error;
+    return (data as Zeile[]).map(ausZeile);
+  } catch (fehler) {
+    console.error("Geräte konnten nicht geladen werden:", fehler);
+    return null;
+  }
+});
+
+// Ein Gerät über seine Adresse. geraet: null = gibt es nicht; fehler: true = Datenbank nicht erreichbar.
+export const ladeGeraet = cache(
+  async (adresse: string): Promise<{ geraet: Geraet | null; fehler: boolean }> => {
+    const supabase = await createClient();
+    try {
+      const { data, error } = await supabase.from("geraete").select(spalten).eq("adresse", adresse).maybeSingle();
+      if (error) throw error;
+      return { geraet: data ? ausZeile(data as Zeile) : null, fehler: false };
+    } catch (fehler) {
+      console.error(`Gerät „${adresse}“ konnte nicht geladen werden:`, fehler);
+      return { geraet: null, fehler: true };
+    }
   },
-  {
-    name: "Sony Alpha Kamera",
-    adresse: "kamera",
-    kategorie: "Technik",
-    ort: "Stiege 1",
-    preis: "15 € / Tag",
-    verleiht: "Julia S.",
-    beispiel: true,
-    foto: "/bilder/geraete/kamera.png",
-    beschreibung: "Für Fotos und Videos vom Wochenende.",
-    zubehoer: ["Objektiv 28–70 mm", "Akku", "Tasche"],
-    suchwoerter: ["kamera", "foto", "fotoapparat", "video"],
-  },
-  {
-    name: "SUP-Board",
-    adresse: "sup-board",
-    kategorie: "Sport",
-    ort: "Stiege 3",
-    preis: "20 € / Tag",
-    verleiht: "Daniel K.",
-    beispiel: true,
-    foto: "/bilder/geraete/sup-board.png",
-    beschreibung: "Aufblasbares Board für einen Tag am Wasser.",
-    zubehoer: ["Paddel", "Pumpe", "Leash"],
-    suchwoerter: ["sup", "stand-up-paddle", "paddel", "board"],
-  },
-  {
-    name: "Beamer",
-    adresse: "beamer",
-    kategorie: "Technik",
-    ort: "Stiege 1",
-    preis: "12 € / Tag",
-    verleiht: "Julia S.",
-    beispiel: true,
-    foto: "/bilder/geraete/beamer.png",
-    beschreibung: "Für den Filmabend im Hof oder im Wohnzimmer.",
-    zubehoer: ["HDMI-Kabel", "Fernbedienung"],
-    suchwoerter: ["beamer", "projektor", "kino", "film"],
-  },
-  {
-    name: "Handkreissäge",
-    adresse: "handkreissaege",
-    kategorie: "Werkzeug",
-    ort: "Stiege 1",
-    preis: "Preis auf Anfrage",
-    verleiht: "Julia S.",
-    beispiel: true,
-    foto: "/bilder/geraete/handkreissaege.png",
-    beschreibung: "Für gerade Schnitte in Holzplatten und Brettern.",
-    zubehoer: ["Sägeblatt für Holz", "Parallelanschlag"],
-    suchwoerter: ["kreissäge", "säge", "holz"],
-  },
-  {
-    name: "Stichsäge",
-    adresse: "stichsaege",
-    kategorie: "Werkzeug",
-    ort: "Stiege 2",
-    preis: "Preis auf Anfrage",
-    verleiht: "Lukas M.",
-    beispiel: true,
-    foto: "/bilder/geraete/stichsaege.png",
-    beschreibung: "Für Kurven und Ausschnitte in Holz und Kunststoff.",
-    zubehoer: ["3 Sägeblätter für Holz und Metall"],
-    suchwoerter: ["säge", "ausschnitt", "kurven"],
-  },
-  {
-    name: "Winkelschleifer",
-    adresse: "winkelschleifer",
-    kategorie: "Werkzeug",
-    ort: "Stiege 1",
-    preis: "Preis auf Anfrage",
-    verleiht: "Julia S.",
-    beispiel: true,
-    foto: "/bilder/geraete/winkelschleifer.png",
-    beschreibung: "Zum Trennen und Schleifen von Metall und Stein.",
-    zubehoer: ["Trennscheibe", "Schleifscheibe", "Schutzbrille"],
-    suchwoerter: ["flex", "schleifen", "trennen"],
-  },
-  {
-    name: "Küchenmaschine",
-    adresse: "kuechenmaschine",
-    kategorie: "Haushalt",
-    ort: "Stiege 1",
-    preis: "Preis auf Anfrage",
-    verleiht: "Julia S.",
-    beispiel: true,
-    foto: "/bilder/geraete/kuechenmaschine.png",
-    beschreibung: "Knetet und rührt Teig für Brot, Pizza und Kuchen.",
-    zubehoer: ["Rührschüssel", "Schneebesen", "Knethaken"],
-    suchwoerter: ["mixer", "rührgerät", "kneten", "backen"],
-  },
-  {
-    name: "Zelt",
-    adresse: "zelt",
-    kategorie: "Outdoor",
-    ort: "Stiege 3",
-    preis: "Preis auf Anfrage",
-    verleiht: "Daniel K.",
-    beispiel: true,
-    foto: "/bilder/geraete/zelt.png",
-    beschreibung: "Kuppelzelt für zwei bis drei Personen.",
-    zubehoer: ["Gestänge", "Heringe", "Packsack"],
-    suchwoerter: ["camping", "festival", "zelten"],
-  },
-  {
-    name: "Pflanzen & Garten",
-    adresse: "garten",
-    kategorie: "Garten",
-    ort: "Stiege 3",
-    preis: "Preis auf Anfrage",
-    verleiht: "Daniel K.",
-    beispiel: true,
-    foto: "/bilder/geraete/garten.png",
-    beschreibung: "Große Grünpflanze im Topf – als Deko auf Zeit für dein Fest.",
-    zubehoer: ["Übertopf", "Untersetzer"],
-    suchwoerter: ["pflanze", "deko", "topf"],
-  },
-];
+);
 
 // Die sechs Kategorien mit Bild und Adresse (/kategorien/<adresse>).
 export const kategorien: { name: Kategorie; adresse: string; bild: string }[] = [
@@ -164,18 +107,20 @@ export function geraetAdresse(geraet: Geraet) {
   return `/geraete/${geraet.adresse}`;
 }
 
-export function findeGeraet(adresse: string) {
-  return geraete.find((geraet) => geraet.adresse === adresse);
-}
-
 export function anfrageAdresse(geraet: Geraet) {
   return `${geraetAdresse(geraet)}/anfrage`;
 }
 
-// „8 € / Tag“ → { betrag: "8 €", einheit: "pro Tag" }; „Preis auf Anfrage“ → { betrag: "Preis auf Anfrage" }
+// 8 → „8 € / Tag“; null → „Preis auf Anfrage“ (Karten, Im Fokus, Kategorien)
+export function preisText(geraet: Geraet) {
+  return geraet.preisProTag === null ? "Preis auf Anfrage" : `${geraet.preisProTag} € / Tag`;
+}
+
+// 8 → { betrag: "8 €", einheit: "pro Tag" }; null → { betrag: "Preis auf Anfrage" } (Geräteseite, Anfrage)
 export function preisTeile(geraet: Geraet): { betrag: string; einheit?: string } {
-  const [betrag, einheit] = geraet.preis.split(" / ");
-  return einheit ? { betrag, einheit: `pro ${einheit}` } : { betrag };
+  return geraet.preisProTag === null
+    ? { betrag: "Preis auf Anfrage" }
+    : { betrag: `${geraet.preisProTag} €`, einheit: "pro Tag" };
 }
 
 // „Lukas M.“ → „Lukas“
@@ -184,7 +129,7 @@ export function vorname(geraet: Geraet) {
 }
 
 // Suche: findet Teile von Name, Kategorie und Suchwörtern, Groß-/Kleinschreibung egal.
-export function sucheGeraete(begriff: string) {
+export function sucheGeraete(geraete: Geraet[], begriff: string) {
   const gesucht = begriff.trim().toLocaleLowerCase("de");
   if (!gesucht) return geraete;
   return geraete.filter((geraet) =>

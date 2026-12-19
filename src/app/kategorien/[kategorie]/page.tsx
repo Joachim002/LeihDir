@@ -3,8 +3,9 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import GeraeteKarte from "@/components/GeraeteKarte";
+import LadeFehler from "@/components/LadeFehler";
 import Suchleiste from "@/components/Suchleiste";
-import { geraetAdresse, geraete, kategorien, type Geraet } from "@/lib/geraete";
+import { geraetAdresse, kategorien, ladeGeraete, preisText, type Geraet } from "@/lib/geraete";
 
 // Alle sechs Kategorien werden beim Build fertig gebaut. Andere Adressen zeigen not-found.tsx.
 export function generateStaticParams() {
@@ -29,7 +30,8 @@ export default async function KategoriePage({ params }: PageProps<"/kategorien/[
   const kategorie = findeKategorie(adresse);
   if (!kategorie) notFound();
 
-  const liste = geraete.filter((geraet) => geraet.kategorie === kategorie.name);
+  const geraete = await ladeGeraete();
+  const liste = geraete?.filter((geraet) => geraet.kategorie === kategorie.name) ?? null;
 
   return (
     <div className="rahmen pt-6 pb-12 lg:pt-8 lg:pb-[50px]">
@@ -39,7 +41,14 @@ export default async function KategoriePage({ params }: PageProps<"/kategorien/[
       >
         <span aria-hidden="true">‹</span> Alle Kategorien
       </Link>
-      {kategorie.adresse === "werkzeug" ? (
+      {liste === null ? (
+        <>
+          <h1 className="mt-2 text-titel font-bold tracking-[-0.02em] text-dunkelgruen lg:mt-4 lg:text-[44px] lg:leading-tight">
+            {kategorie.adresse === "werkzeug" ? "Werkzeuge" : kategorie.name} in deiner Nähe
+          </h1>
+          <LadeFehler className="mt-6 lg:mt-8" />
+        </>
+      ) : kategorie.adresse === "werkzeug" ? (
         <Werkzeuge liste={liste} />
       ) : (
         <Kategorie name={kategorie.name} liste={liste} />
@@ -188,7 +197,7 @@ function GrosseKarte({ geraet, vorrang }: { geraet: Geraet; vorrang: boolean }) 
             {geraet.name}
           </Link>
         </h2>
-        <p className="mt-2 text-[20px] font-semibold text-gruen lg:mt-4 lg:text-[26px]">{geraet.preis}</p>
+        <p className="mt-2 text-[20px] font-semibold text-gruen lg:mt-4 lg:text-[26px]">{preisText(geraet)}</p>
         <p className="mt-2 text-gross text-grau lg:mt-5">
           {geraet.ort}
           {geraet.beispiel && " · Beispielangebot"}

@@ -1,6 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
-import { geraetAdresse, type Geraet } from "@/lib/geraete";
+import { geraetAdresse, preisText, type Geraet } from "@/lib/geraete";
 
 type Props = {
   geraet: Geraet;
@@ -36,7 +36,7 @@ export default function GeraeteKarte({ geraet, ueberschrift: Titel = "h3", vorra
           {geraet.verleiht} · {geraet.ort}
         </p>
         <div className="mt-auto flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 pt-4 lg:pt-5">
-          <p className="text-[20px] font-bold text-gruen lg:text-[24px]">{geraet.preis}</p>
+          <p className="text-[20px] font-bold text-gruen lg:text-[24px]">{preisText(geraet)}</p>
           <p className="shrink-0 text-klein font-semibold text-gruen lg:text-[17px]" aria-hidden="true">
             Ansehen →
           </p>

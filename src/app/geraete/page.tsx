@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import GeraeteKarte from "@/components/GeraeteKarte";
+import LadeFehler from "@/components/LadeFehler";
 import Suchleiste from "@/components/Suchleiste";
-import { geraete, sucheGeraete } from "@/lib/geraete";
+import { ladeGeraete, sucheGeraete, type Geraet } from "@/lib/geraete";
 
 export const metadata: Metadata = {
   title: "Alle Geräte",
@@ -11,8 +12,9 @@ export const metadata: Metadata = {
 export default async function GeraetePage({ searchParams }: PageProps<"/geraete">) {
   const { suche } = await searchParams;
   const begriff = (Array.isArray(suche) ? suche[0] : suche ?? "").trim();
-  const treffer = sucheGeraete(begriff);
-  const nichtsGefunden = begriff !== "" && treffer.length === 0;
+  const geraete = await ladeGeraete();
+  const treffer = geraete ? sucheGeraete(geraete, begriff) : [];
+  const nichtsGefunden = geraete !== null && begriff !== "" && treffer.length === 0;
 
   return (
     <div className="rahmen pt-6 pb-12 lg:pt-8 lg:pb-[50px]">
@@ -28,7 +30,9 @@ export default async function GeraetePage({ searchParams }: PageProps<"/geraete"
 
       <Suchleiste key={begriff} begriff={begriff} className="mt-5 lg:mt-[38px]" />
 
-      {nichtsGefunden ? (
+      {geraete === null ? (
+        <LadeFehler className="mt-6 lg:mt-8" />
+      ) : nichtsGefunden ? (
         <>
           <p role="status" className="mt-6 rounded-hinweis bg-hell p-4 text-text text-schrift lg:mt-8 lg:p-6 lg:text-[20px]">
             Für „{begriff}“ hat gerade niemand im Haus etwas eingetragen.
@@ -48,7 +52,7 @@ function Geraeteliste({
   ueberschrift,
   vorrang = false,
 }: {
-  liste: typeof geraete;
+  liste: Geraet[];
   ueberschrift: "h2" | "h3";
   vorrang?: boolean;
 }) {
