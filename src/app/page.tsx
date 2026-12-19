@@ -30,7 +30,7 @@ const vertrauen = [
   {
     icon: MessageCircle,
     titel: "In Kontakt bleiben",
-    text: "Bei Fragen antworte auf die Mail mit der Zusage und prüfe die vereinbarten Details vor der Übergabe.",
+    text: "Bei Fragen nutze den Chat und prüfe die vereinbarten Details vor der Übergabe.",
   },
 ];
 

@@ -40,6 +40,7 @@
   --color-hintergrund: #f7f8f5; /* Seite */
   --color-hell: #dcebe4; /* LeihDirBackground 1: Hinweisflächen */
   --color-beige: #f1ece3; /* ruhige Flächen */
+  --color-leihdirweiss: #f2e9e0; /* „LeihDirWeiß“: Chat-Blase der anderen Person (INN-45) */
   --color-band: #e9eee8; /* Bänder auf der Startseite */
   --color-linie: #d8e2d9; /* Trennlinien */
   --color-rand: #e1ded5; /* Rand von Karten und Eingabefeldern */

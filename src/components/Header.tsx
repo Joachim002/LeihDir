@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { MapPin, Menu, X } from "lucide-react";
+import { CalendarCheck, MapPin, Menu, X } from "lucide-react";
 import { hauptnavigation, istAktiv } from "@/lib/navigation";
 import { useAnmeldung } from "@/components/konto/useAnmeldung";
 import { KontoKnopfDesktop, KontoMenuePunkt } from "@/components/konto/KontoLinks";
@@ -14,6 +14,8 @@ export default function Header() {
   const [offen, setOffen] = useState(false);
   const anmeldung = useAnmeldung();
   const kontoAktiv = istAktiv(pathname, "/profil") || istAktiv(pathname, "/anmelden");
+  const buchungenAktiv = istAktiv(pathname, "/buchungen");
+  const angemeldet = anmeldung.stand === "angemeldet";
 
   // Esc schließt das Menü
   useEffect(() => {
@@ -44,8 +46,12 @@ export default function Header() {
         </Link>
 
         {/* Desktop: Links nebeneinander */}
-        <nav aria-label="Hauptnavigation" className="mr-auto hidden lg:ml-12 lg:block xl:ml-[126px]">
-          <ul className="flex items-center gap-8 xl:gap-14">
+        {/* Angemeldet ist rechts mehr Platz nötig („Meine Buchungen“), darum dann engere Abstände. */}
+        <nav
+          aria-label="Hauptnavigation"
+          className={`mr-auto hidden lg:block ${angemeldet ? "lg:ml-6 xl:ml-16" : "lg:ml-6 xl:ml-[126px]"}`}
+        >
+          <ul className={`flex items-center ${angemeldet ? "gap-5 xl:gap-10" : "gap-5 xl:gap-14"}`}>
             {hauptnavigation.map((link) => {
               const aktiv = istAktiv(pathname, link.href);
               return (
@@ -53,7 +59,7 @@ export default function Header() {
                   <Link
                     href={link.href}
                     aria-current={aktiv ? "page" : undefined}
-                    className={`flex min-h-11 items-center text-text font-medium ${
+                    className={`flex min-h-11 items-center text-text font-medium whitespace-nowrap ${
                       aktiv ? "text-gruen" : "text-schrift hover:text-gruen"
                     }`}
                   >
@@ -65,13 +71,29 @@ export default function Header() {
           </ul>
         </nav>
 
-        <p className="hidden items-center gap-3 text-text font-medium text-schrift lg:flex">
+        <p
+          className={`hidden items-center gap-3 text-text font-medium text-schrift ${
+            angemeldet ? "min-[1440px]:flex" : "xl:flex"
+          }`}
+        >
           <MapPin className="h-6 w-6 text-gruen" aria-hidden="true" />
           Wien
         </p>
 
-        {/* Desktop: Anmelden oder Mein Profil (INN-42) */}
-        <div className="hidden lg:ml-6 lg:block xl:ml-[105px]">
+        {/* Desktop: Anmelden oder Mein Profil (INN-42), angemeldet davor „Meine Buchungen“ (INN-45) */}
+        <div className="hidden lg:ml-5 lg:flex lg:items-center lg:gap-4 xl:ml-8 xl:gap-6">
+          {angemeldet && (
+            <Link
+              href="/buchungen"
+              aria-current={buchungenAktiv ? "page" : undefined}
+              className={`flex min-h-11 min-w-11 items-center justify-center text-text font-medium whitespace-nowrap ${
+                buchungenAktiv ? "text-gruen" : "text-schrift hover:text-gruen"
+              }`}
+            >
+              <CalendarCheck aria-hidden="true" className="size-6 xl:hidden" />
+              <span className="sr-only xl:not-sr-only">Meine Buchungen</span>
+            </Link>
+          )}
           <KontoKnopfDesktop anmeldung={anmeldung} />
         </div>
 
@@ -117,6 +139,20 @@ export default function Header() {
                 </li>
               );
             })}
+            {angemeldet && (
+              <li className="border-b border-linie">
+                <Link
+                  href="/buchungen"
+                  aria-current={buchungenAktiv ? "page" : undefined}
+                  onClick={() => setOffen(false)}
+                  className={`flex h-12 items-center text-base font-medium ${
+                    buchungenAktiv ? "text-gruen" : "text-schrift"
+                  }`}
+                >
+                  Meine Buchungen
+                </Link>
+              </li>
+            )}
             <li>
               <KontoMenuePunkt anmeldung={anmeldung} aktiv={kontoAktiv} onClick={() => setOffen(false)} />
             </li>

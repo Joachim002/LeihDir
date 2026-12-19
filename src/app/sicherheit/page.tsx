@@ -23,7 +23,7 @@ const hinweise = [
     nr: "03",
     icon: MessageCircle,
     titel: "Kontakt & Privatsphäre",
-    text: "Bleib für Absprachen bei der Mail. Teile nur Informationen, die für die Übergabe erforderlich sind.",
+    text: "Bleibe für Absprachen im Chat. Teile nur Informationen, die für die Übergabe erforderlich sind.",
   },
   {
     nr: "04",
