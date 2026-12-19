@@ -6,10 +6,14 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { MapPin, Menu, X } from "lucide-react";
 import { hauptnavigation, istAktiv } from "@/lib/navigation";
+import { useAnmeldung } from "@/components/konto/useAnmeldung";
+import { KontoKnopfDesktop, KontoMenuePunkt } from "@/components/konto/KontoLinks";
 
 export default function Header() {
   const pathname = usePathname();
   const [offen, setOffen] = useState(false);
+  const anmeldung = useAnmeldung();
+  const kontoAktiv = istAktiv(pathname, "/profil") || istAktiv(pathname, "/anmelden");
 
   // Esc schließt das Menü
   useEffect(() => {
@@ -66,6 +70,11 @@ export default function Header() {
           Wien
         </p>
 
+        {/* Desktop: Anmelden oder Mein Profil (INN-42) */}
+        <div className="hidden lg:ml-6 lg:block xl:ml-[105px]">
+          <KontoKnopfDesktop anmeldung={anmeldung} />
+        </div>
+
         {/* Handy: Menü-Knopf */}
         <button
           type="button"
@@ -108,6 +117,9 @@ export default function Header() {
                 </li>
               );
             })}
+            <li>
+              <KontoMenuePunkt anmeldung={anmeldung} aktiv={kontoAktiv} onClick={() => setOffen(false)} />
+            </li>
           </ul>
         </nav>
       )}
