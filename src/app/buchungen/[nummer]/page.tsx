@@ -1,54 +1,35 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { Clock } from "lucide-react";
+import { Clock, MessageCircle } from "lucide-react";
 import { GeraetKarte, GeraetZeile } from "@/components/GeraetZeitraum";
 import Schrittleiste from "@/components/Schrittleiste";
-import { zeitraumFliesstext } from "@/lib/anfrage";
+import { euro, zeitraumFliesstext } from "@/lib/anfrage";
 import { anmeldenMitZiel, angemeldeteKennung } from "@/lib/anmeldung";
+import { ladeBuchung, vorname } from "@/lib/buchungen";
 import { ladeGeraet } from "@/lib/geraete";
-import { createClient } from "@/lib/supabase/server";
 
-export const metadata: Metadata = { title: "Anfrage gesendet" };
+export const metadata: Metadata = { title: "Buchungsstatus" };
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-
-type Buchung = {
-  von: string;
-  bis: string;
-  leiher_id: string;
-  verleiher_id: string;
-  geraet: { adresse: string } | null;
-  leiher: { anzeigename: string } | null;
-  verleiher: { anzeigename: string } | null;
-};
-
-// Seite nach dem Absenden (INN-44, Figma „V3 · 07“). Lesen dürfen nur die zwei Personen der Buchung (Row Level Security);
-// für alle anderen gibt es die Buchung nicht.
+// Buchungsstatus für beide Personen (INN-44, Figma „V3 · 07“; Knöpfe zum Chat aus INN-45).
+// Lesen dürfen nur die zwei Personen der Buchung (Row Level Security); für alle anderen gibt es sie nicht.
 export default async function BuchungPage({ params }: PageProps<"/buchungen/[nummer]">) {
   const { nummer } = await params;
   const ich = await angemeldeteKennung();
   if (!ich) redirect(anmeldenMitZiel(`/buchungen/${nummer}`));
-  if (!UUID.test(nummer)) notFound();
 
-  const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("buchungen")
-    .select(
-      "von, bis, leiher_id, verleiher_id, geraet:geraete(adresse), leiher:profile!buchungen_leiher_id_fkey(anzeigename), verleiher:profile!buchungen_verleiher_id_fkey(anzeigename)",
-    )
-    .eq("id", nummer)
-    .maybeSingle<Buchung>();
-  if (error) console.error("Buchung konnte nicht geladen werden:", error);
-  if (!data?.geraet) notFound();
+  const buchung = await ladeBuchung(nummer);
+  if (!buchung) notFound();
 
-  const { geraet } = await ladeGeraet(data.geraet.adresse);
+  const { geraet } = await ladeGeraet(buchung.geraetAdresse);
   if (!geraet) notFound();
 
-  const ichLeihe = data.leiher_id === ich;
-  const verleiher = data.verleiher?.anzeigename.split(/\s+/)[0] ?? "Die verleihende Person";
-  const leiher = data.leiher?.anzeigename ?? "Jemand";
-  const zeitraum = zeitraumFliesstext(data.von, data.bis);
+  const ichLeihe = buchung.leiherId === ich;
+  const verleiher = vorname(buchung.verleiherName);
+  const leiher = buchung.leiherName;
+  const zeitraum = zeitraumFliesstext(buchung.von, buchung.bis);
+  const preis = buchung.gesamtpreis === null ? "Preis auf Anfrage" : euro(buchung.gesamtpreis);
+  const chat = `/buchungen/${buchung.id}/chat`;
   const kurz = {
     name: geraet.name,
     foto: geraet.foto,
@@ -75,22 +56,53 @@ export default async function BuchungPage({ params }: PageProps<"/buchungen/[num
             </div>
           </div>
 
-          <h2 className="mt-6 text-[20px] leading-tight font-bold text-schrift lg:mt-10 lg:text-[30px]">
-            {ichLeihe ? "Warte auf die Bestätigung." : `${leiher} möchte ${geraet.name} ausleihen.`}
-          </h2>
-          <p className="mt-3 text-gross text-grau lg:mt-5">
-            {ichLeihe
-              ? `${verleiher} hat deine Anfrage für den ${zeitraum} erhalten.`
-              : `Die Anfrage gilt für den ${zeitraum}.`}
-          </p>
-
-          <Link href="/geraete" className="knopf mt-6 w-full lg:mt-10">
-            Alle Geräte ansehen
-          </Link>
+          {ichLeihe ? (
+            <>
+              <h2 className="mt-6 text-[20px] leading-tight font-bold text-schrift lg:mt-10 lg:text-[30px]">
+                Warte auf die Bestätigung.
+              </h2>
+              <p className="mt-3 text-gross text-grau lg:mt-5">
+                {verleiher} hat deine Anfrage für den {zeitraum} erhalten.
+              </p>
+              <div className="mt-6 flex flex-col gap-3 lg:mt-10">
+                <Link href={chat} className="knopf w-full gap-2">
+                  <MessageCircle aria-hidden="true" className="size-5" />
+                  Chat mit {verleiher} öffnen
+                </Link>
+                <Link
+                  href="/buchungen"
+                  className="flex min-h-[var(--hoehe-knopf)] w-full items-center justify-center rounded-pille border border-gruen bg-weiss px-8 text-text font-semibold text-gruen hover:bg-hell"
+                >
+                  Zur Buchungsübersicht
+                </Link>
+              </div>
+            </>
+          ) : (
+            <>
+              <h2 className="mt-6 text-[20px] leading-tight font-bold text-schrift lg:mt-10 lg:text-[30px]">
+                {leiher} möchte {geraet.name} ausleihen.
+              </h2>
+              <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-gross lg:mt-6">
+                <dt className="text-grau">Gerät</dt>
+                <dd className="text-schrift">{geraet.name}</dd>
+                <dt className="text-grau">Zeitraum</dt>
+                <dd className="text-schrift">{zeitraum}</dd>
+                <dt className="text-grau">Mietpreis</dt>
+                <dd className="font-semibold text-gruen">{preis}</dd>
+              </dl>
+              <p className="mt-5 rounded-hinweis bg-hell p-4 text-text font-semibold text-schrift">
+                Wartet auf deinen Vorschlag
+              </p>
+              <Link href={chat} className="knopf mt-6 w-full gap-2 lg:mt-8">
+                <MessageCircle aria-hidden="true" className="size-5" />
+                Zum Chat
+              </Link>
+            </>
+          )}
         </section>
 
         <GeraetZeile geraet={kurz} />
-        <GeraetKarte geraet={kurz} zeitraum={{ von: data.von, bis: data.bis }} />
+        <GeraetKarte geraet={kurz} zeitraum={{ von: buchung.von, bis: buchung.bis }} />
       </div>
     </div>
   );

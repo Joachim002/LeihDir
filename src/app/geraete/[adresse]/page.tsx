@@ -97,7 +97,7 @@ export default async function GeraetPage({ params }: PageProps<"/geraete/[adress
           <div className="mt-4 border-t border-linie pt-5 lg:mt-6 lg:pt-7">
             <h2 className="text-[20px] font-semibold text-schrift lg:text-[24px]">Transparent ausleihen</h2>
             <p className="mt-2 text-gross text-grau">
-              Wähle den Zeitraum. Den Mietpreis siehst du vor der Anfrage. Die Abholung klärst du im Chat.
+              Wähle den Zeitraum. Den Mietpreis siehst du vor der Anfrage. Abholung, Kaution und Zahlungsart klärst du im Chat.
             </p>
           </div>
 

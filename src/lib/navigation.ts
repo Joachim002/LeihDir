@@ -20,7 +20,10 @@ export const fussnavigation: { titel: string; links: NavLink[] }[] = [
   },
   {
     titel: "Leihen",
-    links: [{ label: "So funktioniert’s", href: "/so-funktionierts" }],
+    links: [
+      { label: "So funktioniert’s", href: "/so-funktionierts" },
+      { label: "Meine Buchungen", href: "/buchungen" },
+    ],
   },
   {
     titel: "LeihDir",
