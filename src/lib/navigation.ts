@@ -1,6 +1,7 @@
 // Adressen der App (aus INN-14), damit Kopf- und Fußzeile dieselben nutzen.
 
-export type NavLink = { label: string; href: string };
+// konto: Link wechselt je nach Anmeldung zwischen „Anmelden“ und „Mein Profil“ (INN-42).
+export type NavLink = { label: string; href: string; konto?: true };
 
 export const hauptnavigation: NavLink[] = [
   { label: "Entdecken", href: "/kategorien" },
@@ -25,6 +26,7 @@ export const fussnavigation: { titel: string; links: NavLink[] }[] = [
     titel: "LeihDir",
     links: [
       { label: "Über uns", href: "/ueber-uns" },
+      { label: "Anmelden", href: "/anmelden", konto: true },
       { label: "Sicherheit & Hilfe", href: "/sicherheit" },
     ],
   },

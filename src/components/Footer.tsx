@@ -1,6 +1,9 @@
 import Image from "next/image";
 import Link from "next/link";
 import { fussnavigation } from "@/lib/navigation";
+import KontoFussLink from "@/components/konto/KontoFussLink";
+
+const FUSS_LINK = "flex min-h-11 items-center text-gross font-semibold hover:underline";
 
 export default function Footer() {
   return (
@@ -29,12 +32,13 @@ export default function Footer() {
               <ul className="mt-2">
                 {spalte.links.map((link) => (
                   <li key={link.href}>
-                    <Link
-                      href={link.href}
-                      className="flex min-h-11 items-center text-gross font-semibold hover:underline"
-                    >
-                      {link.label}
-                    </Link>
+                    {link.konto ? (
+                      <KontoFussLink className={FUSS_LINK} />
+                    ) : (
+                      <Link href={link.href} className={FUSS_LINK}>
+                        {link.label}
+                      </Link>
+                    )}
                   </li>
                 ))}
               </ul>
