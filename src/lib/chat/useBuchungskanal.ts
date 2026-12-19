@@ -11,14 +11,17 @@ export type Verbindung = "verbinde" | "verbunden" | "weg";
 // Nach jedem (Wieder-)Verbinden liest der Hook die letzten Nachrichten neu, damit nichts fehlt.
 // Ändert sich die Buchung (INN-46), meldet die Datenbank „UPDATE“; dann ruft der Hook beiAenderung auf.
 // Der Inhalt der Meldung wird nie angezeigt – die Seite liest die Buchung neu aus der Datenbank.
+// Ändert sich der Lesestand (INN-47), meldet die Datenbank „lesestand“; dann ruft der Hook beiLesestand auf.
 export function useBuchungskanal(
   buchungId: string,
   beiNachrichten: (neue: Nachricht[]) => void,
   beiAenderung: () => void,
+  beiLesestand?: (person: string, gelesenBis: string) => void,
 ): Verbindung {
   const [verbindung, setVerbindung] = useState<Verbindung>("verbinde");
   const melden = useEffectEvent(beiNachrichten);
   const geaendert = useEffectEvent(beiAenderung);
+  const gelesen = useEffectEvent((person: string, bis: string) => beiLesestand?.(person, bis));
 
   useEffect(() => {
     const supabase = createClient();
@@ -46,7 +49,14 @@ export function useBuchungskanal(
         const neu = alsNachricht((nachricht.payload as { record?: unknown } | undefined)?.record);
         if (neu) melden([neu]);
       })
-      .on("broadcast", { event: "UPDATE" }, () => geaendert());
+      .on("broadcast", { event: "UPDATE" }, () => geaendert())
+      // Lesestand geändert (INN-47): nur Buchung, Person und Zeitpunkt, kein Text.
+      .on("broadcast", { event: "lesestand" }, (meldung) => {
+        const zeile = (meldung.payload as { record?: { person_id?: unknown; gelesen_bis?: unknown } } | undefined)?.record;
+        if (typeof zeile?.person_id === "string" && typeof zeile.gelesen_bis === "string") {
+          gelesen(zeile.person_id, zeile.gelesen_bis);
+        }
+      });
     let schonVerbunden = false;
 
     function offline() {
