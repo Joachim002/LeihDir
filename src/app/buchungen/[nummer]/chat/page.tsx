@@ -40,6 +40,16 @@ export default async function ChatPage({ params }: PageProps<"/buchungen/[nummer
     .reverse();
 
   const ichLeihe = buchung.leiherId === ich;
+  const andererId = ichLeihe ? buchung.verleiherId : buchung.leiherId;
+
+  // Lesestand der anderen Person (INN-47), für „Gelesen“ unter meiner letzten Nachricht.
+  const { data: lesestand, error: lesestandFehler } = await supabase
+    .from("chat_lesestand")
+    .select("gelesen_bis")
+    .eq("buchung_id", buchung.id)
+    .eq("person_id", andererId)
+    .maybeSingle<{ gelesen_bis: string }>();
+  if (lesestandFehler) console.error("Lesestand konnte nicht geladen werden:", lesestandFehler);
   const andererName = ichLeihe ? buchung.verleiherName : buchung.leiherName;
   const andererVorname = vorname(andererName);
   const geraet = buchung.geraetName;
@@ -105,7 +115,8 @@ export default async function ChatPage({ params }: PageProps<"/buchungen/[nummer
           <Chat
             buchungId={buchung.id}
             ich={ich}
-            andere={{ anzeigename: andererName, vorname: andererVorname }}
+            andere={{ id: andererId, anzeigename: andererName, vorname: andererVorname }}
+            andereGelesenBis={lesestand?.gelesen_bis ?? null}
             untertitel={`${geraet} · Anfrage`}
             leerText={leerText}
             abgesagt={istAbgesagt(buchung.status)}

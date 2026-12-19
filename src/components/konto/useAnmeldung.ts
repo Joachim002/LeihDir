@@ -7,7 +7,7 @@ import { createClient } from "@/lib/supabase/client";
 export type Anmeldung =
   | { stand: "laedt" }
   | { stand: "gast" }
-  | { stand: "angemeldet"; anzeigename: string };
+  | { stand: "angemeldet"; anzeigename: string; id: string };
 
 // Anmeldestatus im Browser lesen – so bleiben die Seiten aus Slice 1 statisch und schnell.
 // Wird bei jedem Seitenwechsel neu gelesen (z. B. nach Anmelden oder Abmelden).
@@ -29,7 +29,7 @@ export function useAnmeldung(): Anmeldung {
       }
       const metadaten = claims.user_metadata as { anzeigename?: unknown } | undefined;
       const anzeigename = typeof metadaten?.anzeigename === "string" ? metadaten.anzeigename : "Mein Konto";
-      setAnmeldung({ stand: "angemeldet", anzeigename });
+      setAnmeldung({ stand: "angemeldet", anzeigename, id: String(claims.sub ?? "") });
     }
 
     lesen();

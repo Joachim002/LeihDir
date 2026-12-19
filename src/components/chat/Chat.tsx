@@ -6,16 +6,34 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   type FormEvent,
   type KeyboardEvent,
   type ReactNode,
 } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowDown, WifiOff } from "lucide-react";
+import { ArrowDown, Volume2, VolumeX, WifiOff } from "lucide-react";
 import { initialenAus } from "@/lib/konto";
 import { nachrichtSenden } from "@/lib/chat/chat-aktionen";
 import { MELDUNG_ZU_LANG, pruefeText, uhrzeit, type Nachricht } from "@/lib/chat/nachrichten";
 import { useBuchungskanal } from "@/lib/chat/useBuchungskanal";
+import { useLiveKanal } from "@/lib/chat/useLiveKanal";
+import { chatGelesen } from "@/lib/chat/lesestand-aktionen";
+import { istTonAus, setzeTonAus, TON_GEAENDERT } from "@/lib/chat/ton";
+import { ZAHL_NEU } from "@/lib/chat/usePersonenkanal";
+
+function tonAbonnieren(neu: () => void) {
+  window.addEventListener(TON_GEAENDERT, neu);
+  window.addEventListener("storage", neu);
+  return () => {
+    window.removeEventListener(TON_GEAENDERT, neu);
+    window.removeEventListener("storage", neu);
+  };
+}
+
+function spaeter(a: string, b: string) {
+  return new Date(a).getTime() >= new Date(b).getTime();
+}
 
 type Eigene = Nachricht & { stand: "sendet" | "fehler" };
 
@@ -26,7 +44,8 @@ export type Ereignis = { id: string; zeit: string; text: string };
 type Props = {
   buchungId: string;
   ich: string;
-  andere: { anzeigename: string; vorname: string };
+  andere: { id: string; anzeigename: string; vorname: string };
+  andereGelesenBis: string | null; // Lesestand der anderen Person (INN-47)
   untertitel: string; // „Bosch Akkuschrauber · Anfrage“
   leerText: string;
   abgesagt: boolean;
@@ -46,6 +65,7 @@ export default function Chat({
   buchungId,
   ich,
   andere,
+  andereGelesenBis,
   untertitel,
   leerText,
   abgesagt,
@@ -66,6 +86,35 @@ export default function Chat({
   const liste = useRef<HTMLOListElement>(null);
   const feld = useRef<HTMLTextAreaElement>(null);
   const karte = useRef<HTMLElement>(null);
+  const [gelesenBis, setGelesenBis] = useState(andereGelesenBis);
+  const tonAus = useSyncExternalStore(tonAbonnieren, istTonAus, () => false);
+  const live = useLiveKanal(buchungId, ich, andere.id);
+  const markierenZeit = useRef<number | undefined>(undefined);
+
+  // Chat als gelesen markieren – nur, wenn er wirklich zu sehen ist (INN-47). Kurz gesammelt,
+  // damit mehrere Nachrichten auf einmal nur einen Aufruf brauchen.
+  function markieren() {
+    if (document.visibilityState !== "visible") return;
+    window.clearTimeout(markierenZeit.current);
+    markierenZeit.current = window.setTimeout(async () => {
+      if (await chatGelesen(buchungId)) window.dispatchEvent(new Event(ZAHL_NEU));
+    }, 300);
+  }
+
+  // Beim Öffnen und beim Zurückkehren in den Tab.
+  useEffect(() => {
+    markieren();
+    function sichtbar() {
+      if (document.visibilityState === "visible") markieren();
+    }
+    document.addEventListener("visibilitychange", sichtbar);
+    return () => {
+      document.removeEventListener("visibilitychange", sichtbar);
+      window.clearTimeout(markierenZeit.current);
+    };
+    // Nur pro Buchung.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [buchungId]);
 
   // Handy: beim Öffnen so rollen, dass Nachrichten, Feld und Knopf zusammen im Bild stehen.
   // Kurz warten: Next.js rollt nach einem Seitenwechsel selbst nach oben.
@@ -79,6 +128,10 @@ export default function Chat({
 
   function aufnehmen(neue: Nachricht[]) {
     if (neue.length === 0) return;
+    if (neue.some((n) => n.absender_id !== ich)) {
+      live.schreibtVorbei();
+      markieren();
+    }
     setGespeichert((vorher) => {
       const naechste = new Map(vorher);
       neue.forEach((n) => naechste.set(n.id, n));
@@ -88,7 +141,14 @@ export default function Chat({
   }
 
   // Buchung geändert (Vorschlag, Bestätigung, Absage): Seite neu vom Server lesen, ohne Neuladen.
-  const verbindung = useBuchungskanal(buchungId, aufnehmen, () => router.refresh());
+  const verbindung = useBuchungskanal(
+    buchungId,
+    aufnehmen,
+    () => router.refresh(),
+    (person, bis) => {
+      if (person === andere.id) setGelesenBis(bis);
+    },
+  );
 
   // Gespeicherte nach Zeit, danach die eigenen, die noch unterwegs sind.
   const alle = useMemo(() => {
@@ -115,6 +175,12 @@ export default function Chat({
   const letzteId = letzterEintrag ? (letzterEintrag.art === "nachricht" ? letzterEintrag.n.id : letzterEintrag.e.id) : "";
   const neueDa = !amEnde && alle.length > gesehen;
 
+  // „Gelesen“ unter meiner letzten gespeicherten Nachricht, sobald die andere Person sie gesehen hat.
+  const meineLetzte = [...gespeichert.values()]
+    .filter((n) => n.absender_id === ich)
+    .reduce<Nachricht | null>((neueste, n) => (!neueste || spaeter(n.erstellt_am, neueste.erstellt_am) ? n : neueste), null);
+  const gelesenId = meineLetzte && gelesenBis && spaeter(gelesenBis, meineLetzte.erstellt_am) ? meineLetzte.id : null;
+
   // Neue Nachricht: ins Bild rollen – außer ich habe nach oben gescrollt (dann „Neue Nachricht ↓“).
   // Meine eigene rollt immer ins Bild.
   useLayoutEffect(() => {
@@ -124,6 +190,14 @@ export default function Chat({
     // Nur bei einem neuen letzten Eintrag, nicht bei jedem Scrollen.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [letzteId]);
+
+  // „Gelesen“ kommt dazu: mitrollen, damit es nicht abgeschnitten ist – nur, wenn ich unten bin.
+  useLayoutEffect(() => {
+    const el = liste.current;
+    if (el && gelesenId && amEnde) el.scrollTop = el.scrollHeight;
+    // Nur, wenn „Gelesen“ dazukommt oder wandert.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [gelesenId]);
 
   function beimScrollen() {
     const el = liste.current;
@@ -198,18 +272,31 @@ export default function Chat({
       className="flex flex-col rounded-karte border border-rand bg-weiss p-4 shadow-karte lg:rounded-[24px] lg:p-7"
     >
       <div className="flex items-center gap-4 border-b border-linie pb-4">
-        <span
-          aria-hidden="true"
-          className="flex size-11 shrink-0 items-center justify-center rounded-full bg-hell text-base font-semibold text-gruen lg:size-12"
-        >
-          {initialenAus(andere.anzeigename)}
+        <span aria-hidden="true" className="relative shrink-0">
+          <span className="flex size-11 items-center justify-center rounded-full bg-hell text-base font-semibold text-gruen lg:size-12">
+            {initialenAus(andere.anzeigename)}
+          </span>
+          {live.online && (
+            <span className="absolute right-0 bottom-0 size-3.5 rounded-full border-2 border-weiss bg-gruen" />
+          )}
         </span>
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1">
           <h2 id="chat-titel" className="text-[20px] leading-tight font-semibold text-schrift lg:text-[25px]">
             {andere.anzeigename}
+            {live.online && <span className="ml-2 align-middle text-klein font-normal text-grau">online</span>}
           </h2>
           <p className="text-klein break-words text-grau lg:text-[17px]">{untertitel}</p>
         </div>
+        <button
+          type="button"
+          onClick={() => setzeTonAus(!tonAus)}
+          aria-label="Ton aus"
+          aria-pressed={tonAus}
+          title={tonAus ? "Ton ist aus – tippen zum Einschalten" : "Ton aus"}
+          className="flex size-11 shrink-0 items-center justify-center rounded-full text-grau hover:bg-hell hover:text-gruen"
+        >
+          {tonAus ? <VolumeX aria-hidden="true" className="size-5" /> : <Volume2 aria-hidden="true" className="size-5" />}
+        </button>
       </div>
 
       <div className="relative">
@@ -249,6 +336,7 @@ export default function Chat({
                   {n.text}
                 </p>
                 {stand === "sendet" && <span className="sr-only">Wird gesendet</span>}
+                {n.id === gelesenId && <p className="mt-1 text-[13px] text-grau lg:text-klein">Gelesen</p>}
                 {stand === "fehler" && (
                   <button
                     type="button"
@@ -273,6 +361,10 @@ export default function Chat({
           </button>
         )}
       </div>
+
+      <p aria-live="polite" className="min-h-6 text-klein text-grau">
+        {live.schreibt ? `${andere.vorname} schreibt …` : ""}
+      </p>
 
       {abgesagt ? (
         <p className="rounded-hinweis bg-beige p-4 text-text text-schrift">
@@ -303,6 +395,7 @@ export default function Chat({
               onChange={(event) => {
                 setText(event.target.value);
                 if (fehler) setFehler(null);
+                if (event.target.value.trim()) live.tippe();
               }}
               onKeyDown={beiTaste}
               rows={2}

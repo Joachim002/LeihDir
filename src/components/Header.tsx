@@ -3,20 +3,23 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CalendarCheck, MapPin, Menu, X } from "lucide-react";
 import { hauptnavigation, istAktiv } from "@/lib/navigation";
 import { useAnmeldung } from "@/components/konto/useAnmeldung";
 import { KontoKnopfDesktop, KontoMenuePunkt } from "@/components/konto/KontoLinks";
-import { zahlOffeneBuchungen } from "@/lib/termin-aktionen";
+import { zahlFuerMeineBuchungen } from "@/lib/chat/lesestand-aktionen";
+import { usePersonenkanal, ZAHL_NEU } from "@/lib/chat/usePersonenkanal";
+import { tonSpielen, tonVorbereiten } from "@/lib/chat/ton";
 
-// Zahl der Buchungen, bei denen ich dran bin (INN-46). Bei null steht nichts.
+// Zahl an „Meine Buchungen“: ungelesene Nachrichten plus Buchungen, bei denen ich dran bin (INN-46/47).
+// Bei null steht nichts.
 function Zahl({ wert }: { wert: number }) {
   if (wert <= 0) return null;
   return (
     <span className="ml-1 inline-flex min-w-6 items-center justify-center rounded-pille bg-gruen px-1.5 text-klein leading-6 font-semibold text-weiss">
       {wert}
-      <span className="sr-only"> {wert === 1 ? "Buchung wartet" : "Buchungen warten"} auf dich</span>
+      <span className="sr-only"> neu für dich</span>
     </span>
   );
 }
@@ -30,12 +33,16 @@ export default function Header() {
   const angemeldet = anmeldung.stand === "angemeldet";
   const [offeneRoh, setOffene] = useState(0);
   const offene = angemeldet ? offeneRoh : 0;
+  const [zaehlen, setZaehlen] = useState(0);
+  const ich = angemeldet ? anmeldung.id : null;
+  const imHintergrund = useRef(0);
+  const titelVorher = useRef<string | null>(null);
 
-  // Beim Laden jeder Seite auf dem Server zählen (unter Row Level Security). Live erst mit „Chat-Extras“.
+  // Beim Laden jeder Seite und bei jeder Meldung auf dem Server zählen (unter Row Level Security).
   useEffect(() => {
     if (!angemeldet) return;
     let aktiv = true;
-    zahlOffeneBuchungen()
+    zahlFuerMeineBuchungen()
       .then((zahl) => {
         if (aktiv) setOffene(zahl);
       })
@@ -43,7 +50,46 @@ export default function Header() {
     return () => {
       aktiv = false;
     };
-  }, [angemeldet, pathname]);
+  }, [angemeldet, pathname, zaehlen]);
+
+  // Live (INN-47): Meldungen aus meinem eigenen Kanal. Neue Nachricht: Ton, und ist der Tab im
+  // Hintergrund, „(1) LeihDir“ im Titel.
+  usePersonenkanal(ich, (art) => {
+    setZaehlen((n) => n + 1);
+    if (art !== "neue_nachricht") return;
+    tonSpielen();
+    if (document.visibilityState === "hidden") {
+      if (titelVorher.current === null) titelVorher.current = document.title;
+      imHintergrund.current += 1;
+      document.title = `(${imHintergrund.current}) LeihDir`;
+    }
+  });
+
+  useEffect(() => {
+    function neuZaehlen() {
+      setZaehlen((n) => n + 1);
+    }
+    // Zurück im Tab: wieder der normale Titel.
+    function sichtbar() {
+      if (document.visibilityState !== "visible") return;
+      imHintergrund.current = 0;
+      if (titelVorher.current !== null) {
+        document.title = titelVorher.current;
+        titelVorher.current = null;
+      }
+    }
+    // Browser spielen Ton erst nach dem ersten Tipp auf der Seite.
+    window.addEventListener("pointerdown", tonVorbereiten);
+    window.addEventListener("keydown", tonVorbereiten);
+    window.addEventListener(ZAHL_NEU, neuZaehlen);
+    document.addEventListener("visibilitychange", sichtbar);
+    return () => {
+      window.removeEventListener("pointerdown", tonVorbereiten);
+      window.removeEventListener("keydown", tonVorbereiten);
+      window.removeEventListener(ZAHL_NEU, neuZaehlen);
+      document.removeEventListener("visibilitychange", sichtbar);
+    };
+  }, []);
 
   // Esc schließt das Menü
   useEffect(() => {
